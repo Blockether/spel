@@ -1,0 +1,11 @@
+content-encoding: br
+server: cloudflare
+age: 1628
+content-type: text/html; charset=utf-8
+alt-svc: h3=":443"; ma=86400
+allow: GET, HEAD
+cf-cache-status: HIT
+cf-ray: a61bb048c8b95666-IAD
+date: Sat, 28 Nov 2026 19:13:13 GMT
+last-modified: Thu, 26 Nov 2026 17:29:13 GMT
+cache-control: max-age=14400
