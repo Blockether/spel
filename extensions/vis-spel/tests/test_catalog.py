@@ -58,6 +58,23 @@ def test_catalog_is_available_without_registration_or_configuration(
     assert not home.exists()
 
 
+def test_workflow_help_is_available_before_installing_or_reserving(
+    tmp_path, monkeypatch
+):
+    def forbidden(*args, **kwargs):
+        pytest.fail("Workflow help attempted IO")
+
+    home = tmp_path / "not-created"
+    spel = Spel(home)
+    monkeypatch.setattr(spel, "_db", forbidden)
+    monkeypatch.setattr(subprocess, "Popen", forbidden)
+    assert "spel.help('workflow')" in spel.help()
+    guide = spel.help("workflow")
+    assert "spel.prepare_profile(name)" in guide
+    assert "spel.snapshot(lease.id, frames=True)" in guide
+    assert not home.exists()
+
+
 def test_catalog_help_and_registry_share_public_names_and_tags():
     symbol = vis.Symbol(Spel(), name="spel")
     public = [item for item in symbol._spec()["methods"] if not item["hidden"]]

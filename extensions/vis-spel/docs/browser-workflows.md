@@ -8,7 +8,7 @@ Extensions run with your user permissions; review the source before using `--tru
 Start Vis or run `/reload`. The extension registers `spel.*` tools; it does not
 install a native binary or start a browser until you ask it to.
 
-The extension prompt gives the agent the browser workflow.
+Use `spel.help("workflow")` to read the browser guide in Vis.
 
 The [Extension Center](https://vis.blockether.com/extensions/869b34e042a90c0bcc326445)
 lists this extension as **blockether/spel**. Its package name is **vis-spel** and its
@@ -18,7 +18,7 @@ Use the repository and project folder to manage installed versions:
 
 ```bash
 vis-agent extension versions Blockether/spel --subdirectory extensions/vis-spel
-vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.1.37 --trust
+vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.1.38 --trust
 # To roll back: vis-agent extension rollback Blockether/spel --subdirectory extensions/vis-spel --version 0.1.1 --trust
 ```
 
