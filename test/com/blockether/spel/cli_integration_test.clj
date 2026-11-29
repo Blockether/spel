@@ -1457,6 +1457,22 @@
       (with-redefs [daemon/ensure-browser! (fn [] (swap! state assoc :page p))]
         (expect (= {:result 3} (cmd "evaluate" {"script" "1+2"}))))))
 
+  ;; Regression, issue #207: open waited only the session --timeout for a page,
+  ;; and a larger session timeout also made every later command wait longer.
+  (it "limits one navigation with its own timeout and keeps the session timeout"
+    (nav! "/test-page")
+    (let [p    (:page @@#'daemon/!state)
+          slow (str *test-server-url* "/slow")
+          fail (fn [params]
+                 (try (cmd "navigate" params) nil
+                      (catch Exception e (ex-message e))))]
+      (page/set-default-timeout! p 500.0)
+      (try
+        (expect (= slow (:url (cmd "navigate" {"url" slow "timeout" 5000}))))
+        (expect (str/includes? (str (fail {"url" slow})) "500ms"))
+        (expect (str/includes? (str (fail {"url" slow "timeout" 300})) "300ms"))
+        (finally (page/set-default-timeout! p 10000.0)))))
+
   ;; Regression, issue #196: screenshot replaced the capture error with a byte-array cast error.
   (it "reports a screenshot failure from the browser"
     (nav! "/test-page")

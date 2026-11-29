@@ -4150,7 +4150,7 @@
      :error_code :webkit_frame_lost}
 
     (re-find #"(?i)timeout .* exceeded|timed out" msg)
-    {:hint "The operation timed out. Verify selector/page state and consider increasing --timeout for slow pages."
+    {:hint "The operation timed out. Verify selector/page state. For a slow page, use `open <url> --load-timeout <ms>`; --timeout changes every later command of the session."
      :error_code :timeout}
 
     (re-find #"\b(ReferenceError|TypeError|SyntaxError|RangeError)\b" msg)
@@ -4196,7 +4196,7 @@
     (ensure-allowed-domains! (.context p) p)))
 
 (defmethod handle-cmd "navigate" [_ {:strs [url screenshot screenshot-path raw-input
-                                            viewport-width viewport-height]}]
+                                            viewport-width viewport-height timeout]}]
   (ensure-browser!)
   (ensure-allowed-domains-installed!)
   (page/validate-url url (or raw-input url))
@@ -4217,8 +4217,14 @@
   ;; `page/navigate` answers an anomaly instead of throwing, and a discarded one
   ;; turned a blocked, refused or unresolvable address into a successful command
   ;; reporting the URL of the tab the caller never left (issue #131).
-  (unwrap-anomaly! (page/navigate (pg) url))
-  (unwrap-anomaly! (page/wait-for-load-state (pg)))
+  ;; Regression, issue #207: only the session --timeout (10 s default) limited
+  ;; the load, so a slow first page failed, and the fix changed every later wait.
+  (unwrap-anomaly! (if timeout
+                     (page/navigate (pg) url {:timeout timeout})
+                     (page/navigate (pg) url)))
+  (unwrap-anomaly! (if timeout
+                     (page/wait-for-load-state (pg) :load {:timeout timeout})
+                     (page/wait-for-load-state (pg))))
   ;; Track page navigation for page refs
   (track-page-navigation! (page/url (pg)) 200 (try (page/title (pg)) (catch Exception _ "")))
   (if screenshot

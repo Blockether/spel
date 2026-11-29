@@ -270,6 +270,14 @@
         (expect (true? (:screenshot c)))
         (expect (= (abs-path "out.png") (:screenshot-path c)))))
 
+    ;; Regression, issue #207: open had no load limit of its own.
+    (it "parses open with --load-timeout as a timeout and a larger budget"
+      (expect (= {:action "navigate" :url "http://localhost:6006" :raw-input "http://localhost:6006"
+                  :timeout 60000 :budget_ms 65000}
+                (cmd ["open" "http://localhost:6006" "--load-timeout" "60000"])))
+      (expect (= {:error "--load-timeout requires a number of milliseconds from 1 to 900000."}
+                (cmd ["open" "https://example.org" "--load-timeout" "0"]))))
+
     (it "does not include viewport keys when --viewport not given"
       (let [c (cmd ["open" "https://example.org"])]
         (expect (nil? (:viewport-width c)))

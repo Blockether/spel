@@ -1069,15 +1069,25 @@ class Spel:
             )
         return self._run(session, ["open", "about:blank"])
 
-    def open(self, session: str, url: str) -> BrowserResult:
+    def open(self, session: str, url: str, *, timeout: float = 60) -> BrowserResult:
         """Navigate the reserved browser, starting it on first use. Snapshot before targeting elements.
 
         Only explicit http(s), file, data or about URLs are accepted. Navigation and
         page scripts may have effects. Visit only targets that the user authorized.
+        timeout is the page load limit in seconds, 60 by default, for a slow first
+        load such as a dev server. With Spel 0.9.58 or newer it applies to this
+        navigation only; older Spel waits the session action timeout of 10 seconds.
         """
         if urlsplit(url).scheme not in _URL_SCHEMES:
             raise ValueError("Supply an explicit http(s), file, data or about URL")
-        return self._run(session, ["open", url])
+        if not 0.001 <= timeout <= 895:
+            raise ValueError("timeout must be in [0.001, 895] seconds")
+        args = ["open", url]
+        version = self._reservation(session)["version"]
+        if version and tuple(map(int, version.split("."))) >= (0, 9, 58):
+            args += ["--load-timeout", str(int(timeout * 1000))]
+        # The process outlives the load wait, so Spel reports its own timeout.
+        return self._run(session, args, timeout=timeout + 5)
 
     def snapshot(
         self,

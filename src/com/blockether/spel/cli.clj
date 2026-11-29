@@ -110,12 +110,15 @@
       "  spel open https://example.org --screenshot page.png"
       "  spel open https://example.org --screenshot"
       "  spel open https://example.org --viewport 1200x800"
+      "  spel open http://localhost:6006 --load-timeout 60000"
       ""
       "Flags:"
       "  --interactive          Show browser window (headed mode, alias for --headed)"
       "  --screenshot [path]    Take screenshot after navigation; saves to <path> or"
       "                         a timestamped file in the system temp dir if omitted"
-      "  --viewport <WxH>       Set viewport size before navigation (e.g. 1200x800)"])
+      "  --viewport <WxH>       Set viewport size before navigation (e.g. 1200x800)"
+      "  --load-timeout <ms>    Wait at most <ms> for this page to load (1-900000)."
+      "                         The session --timeout stays for later commands."])
 
    "device"
    (str/join \newline
@@ -2328,10 +2331,15 @@
                                     (when (= 2 (count parts))
                                       [(Integer/parseInt (first parts))
                                        (Integer/parseInt (second parts))])))
+                  ;; Parse --load-timeout MS: the load limit of this navigation only.
+                  lt-idx        (.indexOf ^java.util.List cmd-args-vec "--load-timeout")
+                  lt-next       (when (>= lt-idx 0) (nth cmd-args-vec (inc lt-idx) nil))
+                  load-timeout  (some-> lt-next parse-long)
                   ;; Exclude flag tokens (and the screenshot/viewport value args) before URL detection
-                  skip-tokens   (cond-> #{"--interactive" "--screenshot" "--viewport"}
+                  skip-tokens   (cond-> #{"--interactive" "--screenshot" "--viewport" "--load-timeout"}
                                   ss-path (conj ss-path)
-                                  vp-next (conj vp-next))
+                                  vp-next (conj vp-next)
+                                  lt-next (conj lt-next))
                   url-args      (remove #(or (str/starts-with? % "-") (skip-tokens %)) cmd-args)
                   ;; Prefer the arg that looks like a URL; fall back to first positional.
                   ;; This handles unknown flags whose values leak into positional args
@@ -2339,11 +2347,16 @@
                   raw-url       (or (some #(when (looks-like-url? %) %) url-args)
                                   (first url-args))
                   url           (navigation-url raw-url)]
-              (cond-> {:action "navigate" :url url :raw-input raw-url}
-                interactive? (assoc :interactive true)
-                screenshot?  (assoc :screenshot true)
-                ss-path      (assoc :screenshot-path (resolve-path ss-path))
-                vp-w         (assoc :viewport-width vp-w :viewport-height vp-h)))
+              (if (and (>= lt-idx 0) (not (and load-timeout (<= 1 load-timeout 900000))))
+                {:error "--load-timeout requires a number of milliseconds from 1 to 900000."}
+                (cond-> {:action "navigate" :url url :raw-input raw-url}
+                  interactive? (assoc :interactive true)
+                  screenshot?  (assoc :screenshot true)
+                  ss-path      (assoc :screenshot-path (resolve-path ss-path))
+                  vp-w         (assoc :viewport-width vp-w :viewport-height vp-h)
+                  ;; The daemon budget must outlast the load wait.
+                  load-timeout (assoc :timeout load-timeout
+                                 :budget_ms (min 900000 (+ (long load-timeout) 5000))))))
 
           ;; Snapshot (with filter options)
             "snapshot" (let [snap-flags (set cmd-args)]
@@ -3267,7 +3280,7 @@
 (defn- with-command-budget
   [command flags]
   (cond-> command
-    (:command-budget flags) (assoc :budget_ms (:command-budget flags))))
+    (:command-budget flags) (update :budget_ms (fnil max 0) (:command-budget flags))))
 
 (defn send-command!
   "Sends a JSON command to the daemon and returns the parsed response.

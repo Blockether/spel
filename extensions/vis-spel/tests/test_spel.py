@@ -1084,7 +1084,7 @@ def test_install_runs_verified_binary_before_recording(client, monkeypatch):
 def versions(client, monkeypatch):
     spel, calls = client
     binaries = {}
-    for version in ("0.9.33", "0.9.34", "0.9.55", "0.9.56"):
+    for version in ("0.9.33", "0.9.34", "0.9.55", "0.9.56", "0.9.58"):
         binary = spel._home / version / "spel"
         binary.parent.mkdir()
         binary.touch()
@@ -1150,6 +1150,28 @@ def test_command_budget_uses_the_version_pinned_to_the_reservation(versions):
             i = argv.index("--command-budget")
             assert argv[i : i + 2] == ["--command-budget", budget]
     assert len(calls) == 4
+
+
+# Regression, issue #207: open waited 10 s for a page and had no timeout.
+def test_open_load_timeout_uses_the_version_pinned_to_the_reservation(versions):
+    spel, calls, _ = versions
+    spel.install("0.9.56", browsers=False)
+    old = spel.reserve()
+    spel.install("0.9.58", browsers=False)
+    new = spel.reserve()
+    calls.clear()
+    spel.open(old.id, "http://127.0.0.1:6006/")
+    assert calls[-1][1][-2:] == ["open", "http://127.0.0.1:6006/"]
+    spel.open(new.id, "http://127.0.0.1:6006/", timeout=90)
+    assert calls[-1][1][-4:] == [
+        "open",
+        "http://127.0.0.1:6006/",
+        "--load-timeout",
+        "90000",
+    ]
+    assert calls[-1][2]["timeout"] == 105
+    with pytest.raises(ValueError):
+        spel.open(new.id, "http://127.0.0.1:6006/", timeout=900)
 
 
 @pytest.mark.parametrize("failure", ["download", "version", "browsers"])
