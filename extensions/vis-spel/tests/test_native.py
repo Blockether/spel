@@ -254,6 +254,53 @@ def test_native_managed_profile_persists_auth_storage_across_sessions(tmp_path):
         thread.join(timeout=5)
 
 
+# Regression, issue #207: open failed after 10 s on a slow first page load,
+# such as a cold dev server, and had no timeout of its own.
+def test_native_open_waits_its_timeout_for_a_slow_page(tmp_path):
+    installed = Spel().installed()
+    assert installed is not None
+    binary = os.environ.get("SPEL_TEST_BINARY", installed.executable)
+    code, version, _ = _execute(binary, ["version"])
+    version = version.strip().removeprefix("spel ")
+    if code or tuple(map(int, version.split("."))) < (0, 9, 58):
+        pytest.skip("open --load-timeout needs native Spel 0.9.58 or newer")
+    client = Spel(tmp_path / "slow")
+    with client._db() as db:
+        db.execute("INSERT INTO installation VALUES (1, ?, ?, 1)", (version, binary))
+
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self):
+            time.sleep(12)
+            body = b"<title>Slow page</title><main>Loaded</main>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{server.server_port}/"
+    try:
+        lease = client.reserve("slow-page")
+        try:
+            assert client.open(lease.id, url, timeout=30).data["title"] == "Slow page"
+            started = time.monotonic()
+            with pytest.raises(SpelError, match="timeout|Timeout"):
+                client.open(lease.id, url, timeout=2)
+            assert time.monotonic() - started < 8
+        finally:
+            client.release(lease.id)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
 def test_native_shared_reservation_drives_one_browser(tmp_path, monkeypatch):
     installed = Spel().installed()
     assert installed is not None
