@@ -1,0 +1,2 @@
+Merged 1 files from 1 directories into /tmp/merge-clean-test13053288674490482461/merged/
+  1 test results
