@@ -10,7 +10,7 @@ from vis_spel.install import Release, ReleasePage
 
 
 def _activity(method: object) -> vis.Activity:
-    """Read the Activity that vis.extension.method set on one tool function."""
+    """Read the Activity that vis.method set on one tool function."""
     activity = getattr(method, "__vis_symbol_activity__", None)
     assert isinstance(activity, vis.Activity)
     return activity
@@ -34,13 +34,13 @@ def extension(monkeypatch):
     # Registration regression: the entrypoint called removed vis.register.
     monkeypatch.setattr(vis, "_registration", {"spec": None})
     registered = []
-    register_extension = vis.extension.register
+    register_extension = vis.register_extension
 
     def register(declaration):
         register_extension(declaration)
         registered.append(declaration)
 
-    monkeypatch.setattr(vis.extension, "register", register)
+    monkeypatch.setattr(vis, "register_extension", register)
     spec = importlib.util.spec_from_file_location(
         "spel_entry", Path(__file__).parents[1] / "extension.py"
     )

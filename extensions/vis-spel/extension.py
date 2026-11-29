@@ -22,7 +22,7 @@ authentication. Leave login, CAPTCHA and two-factor authentication to
 private human input.
 """
 
-vis.extension.register(
+vis.register_extension(
     vis.Extension(
         name="vis-spel",
         description="Verified Spel installation and reserved browser automation sessions.",

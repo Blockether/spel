@@ -68,7 +68,7 @@ class Portal:
         vis.tools.spel.release(session)
 
 
-vis.extension.register(
+vis.register_extension(
     vis.Extension(
         name="portal",
         description="Portal balance through managed Spel sessions.",
