@@ -2,6 +2,7 @@
 
 import subprocess
 from dataclasses import FrozenInstanceError
+from typing import Any, cast
 
 import blockether.vis.extension as vis
 import pytest
@@ -77,7 +78,11 @@ def test_workflow_help_is_available_before_installing_or_reserving(
 
 def test_catalog_help_and_registry_share_public_names_and_tags():
     symbol = vis.Symbol(Spel(), name="spel")
-    public = [item for item in symbol._spec()["methods"] if not item["hidden"]]
+    public = [
+        item
+        for item in cast(dict[str, Any], symbol._spec())["methods"]
+        if not item["hidden"]
+    ]
     vis.testing.assert_catalog(
         vis.Catalog([symbol]),
         names=[item["contract"]["name"] for item in public],

@@ -35,6 +35,7 @@ def test_published_extension_install_update_and_rollback(tmp_path):
     assert installed["version"] == version
     assert installed["name"] == "vis-spel"
     assert installed["mode"] == "github"
+    assert "path" in installed
     metadata = Path(installed["path"]).parent / "current" / "pyproject.toml"
     assert tomllib.loads(metadata.read_text())["project"]["version"] == version
 
