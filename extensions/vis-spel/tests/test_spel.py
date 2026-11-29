@@ -645,7 +645,7 @@ def test_batch_output_keeps_logs_and_eval_results_around_a_pause(client, monkeyp
         return True
 
     monkeypatch.setattr(vis_spel, "_execute", execute)
-    monkeypatch.setattr(vis_spel.vis, "ask", ask)
+    monkeypatch.setattr(vis_spel.vis.views, "ask", ask)
     steps = [
         ["open", "https://example.com/login"],
         {"id": "note", "command": ["log", "Opened the sign-in page"]},
@@ -685,7 +685,7 @@ def test_batch_stop_at_a_pause_skips_later_steps(client, monkeypatch):
         def __bool__(self):
             return False
 
-    monkeypatch.setattr(vis_spel.vis, "ask", lambda *args, **kwargs: Stopped())
+    monkeypatch.setattr(vis_spel.vis.views, "ask", lambda *args, **kwargs: Stopped())
     steps = [{"id": "sign-in", "command": ["pause", "Sign in"]}, ["click", "#next"]]
     with pytest.raises(
         SpelError, match=r"step 'sign-in' got no Continue \(cancelled\)"
@@ -710,8 +710,8 @@ def test_batch_secret_reaches_the_page_but_not_the_result(client, monkeypatch):
             return secret
 
     forgotten = []
-    monkeypatch.setattr(vis_spel.vis, "ask", lambda *args, **kwargs: Answer())
-    monkeypatch.setattr(vis_spel.vis, "forget", forgotten.append)
+    monkeypatch.setattr(vis_spel.vis.views, "ask", lambda *args, **kwargs: Answer())
+    monkeypatch.setattr(vis_spel.vis.secrets, "forget", forgotten.append)
     report = _batch_report([(True, None)])
 
     def execute(binary, arguments, **kwargs):

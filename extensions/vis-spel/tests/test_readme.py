@@ -129,7 +129,7 @@ def test_readme_domain_tool_example_uses_the_managed_reservation(tmp_path, monke
     )
     monkeypatch.setattr(vis, "tools", Mock(spel=spel), raising=False)
     registered = []
-    monkeypatch.setattr(vis, "register_extension", registered.append)
+    monkeypatch.setattr(vis.extension, "register", registered.append)
     namespace = {}
     exec(compile(code, "README.md", "exec"), namespace)
     assert [extension.name for extension in registered] == ["portal"]
