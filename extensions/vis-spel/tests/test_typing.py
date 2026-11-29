@@ -25,7 +25,7 @@ def _where(item):
 
 def test_sources_and_tests_pass_pyright_standard(tmp_path):
     # Regression, issue Blockether/vis#313: a tag from the binding table was a `str`,
-    # so Pyright refused it for `vis.method(tag=...)`.
+    # so Pyright refused it for `vis.extension.method(tag=...)`.
     config = tmp_path / "pyrightconfig.json"
     config.write_text(
         json.dumps(

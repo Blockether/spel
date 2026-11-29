@@ -258,7 +258,7 @@ def _execute(
 
 def _ask_secrets(labels: dict[str, str]) -> dict[str, str]:
     """Ask the person for each secret in one masked form; return plaintext by name."""
-    answer = vis.ask(
+    answer = vis.views.ask(
         "Browser step secrets",
         [
             {"name": name, "type": "password", "label": label}
@@ -273,7 +273,7 @@ def _ask_secrets(labels: dict[str, str]) -> dict[str, str]:
     values = {}
     for name in labels:
         value = answer.reveal(name)
-        vis.forget(answer[name])
+        vis.secrets.forget(answer[name])
         if not value:
             raise SpelError(
                 f"Secret {name} is empty; no step ran. Enter a value for it to start the batch."
@@ -299,7 +299,7 @@ def _pause_step(identifier: str | None, arguments: list[str]) -> dict[str, Any]:
     """Show a pause step in Vis and wait for Continue; return its result row."""
     title = (f"Browser step {identifier}" if identifier else "Browser step")[:120]
     seconds = int(arguments[3]) if len(arguments) == 4 else 900
-    answer = vis.ask(
+    answer = vis.views.ask(
         title,
         [{"type": "paragraph", "text": arguments[1]}],
         submit_label="Continue",
@@ -1818,7 +1818,7 @@ for method, label, show_start, tag in _BINDINGS:
     setattr(
         Spel,
         method,
-        vis.method(
+        vis.extension.method(
             tag=tag,
             activity=vis.Activity(
                 label=label, show_start=show_start, render=_presentation(label)

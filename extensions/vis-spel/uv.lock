@@ -2472,7 +2472,7 @@ wheels = [
 
 [[package]]
 name = "vis-agent"
-version = "0.6.0"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "harbor" },
@@ -2482,14 +2482,14 @@ dependencies = [
     { name = "pydantic" },
     { name = "referencing" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ea/03/a1b31b7e21ae5ba60539428daef7a80faa0287909b0a6fc5ddc7217f2398/vis_agent-0.6.0.tar.gz", hash = "sha256:69826cd626f59d3b77867451648e097bf1bc5bcbd912506f7c074edb685b66f9", size = 844590, upload-time = "2026-11-28T11:46:33.302Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/28/29cd6969b4e9fc97257350e0ab1f7d09bfa66a8681bd4bb33bf572dc3c2a/vis_agent-0.7.0.tar.gz", hash = "sha256:4636f8cf72aa5385f607718778da2334456bbda8c41f28328b5d5fb50dfc4197", size = 876601, upload-time = "2026-11-29T18:48:00.915Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e9/53/a43a1a20c527638c7dbcf9ece2e85171f1004728b4536d409e14b417bbf3/vis_agent-0.6.0-py3-none-any.whl", hash = "sha256:0d40c3056dff4e5228cc80c37439b9181d5583b8e5156de7be15fb767c1267e9", size = 604083, upload-time = "2026-11-28T11:46:31.954Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/05/05a2249cae0a6e521f7dc0f89f1b8cff2d5ef1612e74739696cbd91bb68d/vis_agent-0.7.0-py3-none-any.whl", hash = "sha256:b308861a7e669a17b5ff8f8c5e6e87b96c3ebbaa22f46ecff5a5d8db7e0a174a", size = 634210, upload-time = "2026-11-29T18:47:59.365Z" },
 ]
 
 [[package]]
 name = "vis-spel"
-version = "0.1.38"
+version = "0.1.39"
 source = { virtual = "." }
 dependencies = [
     { name = "vis-agent" },
@@ -2502,7 +2502,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "vis-agent", specifier = ">=0.6.0" }]
+requires-dist = [{ name = "vis-agent", specifier = ">=0.7.0" }]
 
 [package.metadata.requires-dev]
 dev = [

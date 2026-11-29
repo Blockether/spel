@@ -79,9 +79,9 @@ def test_registration_sdk_requirement_matches_docs_and_lock():
         for value in project["dependencies"]
         if (dependency := Requirement(value)).name == "vis-agent"
     )
-    assert "0.6.0" in requirement.specifier
+    assert "0.7.0" in requirement.specifier
     assert "0.5.30" not in requirement.specifier
-    assert "Vis / `vis-agent` **0.6.0+**" in README
+    assert "Vis / `vis-agent` **0.7.0+**" in README
     locked_sdk = next(
         package
         for package in tomllib.loads((PROJECT / "uv.lock").read_text())["package"]
@@ -129,7 +129,7 @@ def test_readme_domain_tool_example_uses_the_managed_reservation(tmp_path, monke
     )
     monkeypatch.setattr(vis, "tools", Mock(spel=spel), raising=False)
     registered = []
-    monkeypatch.setattr(vis, "register_extension", registered.append)
+    monkeypatch.setattr(vis.extension, "register", registered.append)
     namespace = {}
     exec(compile(code, "README.md", "exec"), namespace)
     assert [extension.name for extension in registered] == ["portal"]
