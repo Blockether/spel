@@ -4,16 +4,16 @@ import subprocess
 from dataclasses import FrozenInstanceError
 from typing import Any, cast
 
-import blockether.vis.extension as vis
 import pytest
+from blockether import vis
 
-from vis_spel import Spel
+from vis_spel import Spel, _declare
 
 
-def _tool(spel: Spel, name: str) -> vis.ToolSpec:
+def _tool(spel: Spel, name: str) -> vis.types.ToolSpec:
     """Return one tool contract; Spel.spec(name) can also return a namespace."""
     spec = spel.spec(name)
-    assert isinstance(spec, vis.ToolSpec)
+    assert isinstance(spec, vis.types.ToolSpec)
     return spec
 
 
@@ -30,7 +30,7 @@ def test_catalog_is_available_without_registration_or_configuration(
     namespaces = spel.spec()
     assert isinstance(namespaces, tuple)
     (namespace,) = namespaces
-    assert isinstance(namespace, vis.NamespaceSpec)
+    assert isinstance(namespace, vis.types.NamespaceSpec)
     assert namespace.name == "spel"
     assert len(namespace.members) == 23
     assert not hasattr(spel, "native_help")
@@ -77,14 +77,12 @@ def test_workflow_help_is_available_before_installing_or_reserving(
 
 
 def test_catalog_help_and_registry_share_public_names_and_tags():
-    symbol = vis.Symbol(Spel(), name="spel")
-    public = [
-        item
-        for item in cast(dict[str, Any], symbol._spec())["methods"]
-        if not item["hidden"]
-    ]
+    spel = Spel()
+    extension = _declare(spel)
+    (namespace,) = cast(list[dict[str, Any]], extension.to_declaration()["symbols"])
+    public = [item for item in namespace["methods"] if not item["hidden"]]
     vis.testing.assert_catalog(
-        vis.Catalog([symbol]),
+        vis.types.Catalog(extension),
         names=[item["contract"]["name"] for item in public],
         mutations=[
             "spel.install",
@@ -104,11 +102,9 @@ def test_catalog_help_and_registry_share_public_names_and_tags():
             "spel.release",
         ],
     )
-    spel = symbol.fn
-    assert isinstance(spel, Spel)
     for item in public:
         assert item["doc"] in spel.help(item["contract"]["name"])
-        assert getattr(Spel, item["name"]).__vis_symbol_activity__ is not None
+        assert item["activity"] is not None
     for name in ("unknown", "snapshot", "spel._db"):
         with pytest.raises(ValueError):
             spel.spec(name)
@@ -131,7 +127,7 @@ def test_help_without_name_lists_each_tool_on_its_own_line():
     namespaces = spel.spec()
     assert isinstance(namespaces, tuple)
     (namespace,) = namespaces
-    assert isinstance(namespace, vis.NamespaceSpec)
+    assert isinstance(namespace, vis.types.NamespaceSpec)
     lines = listing.splitlines()
     for member in namespace.members:
         summary = member.description.splitlines()[0]

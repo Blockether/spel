@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-import blockether.vis.extension as vis
+from blockether import vis
 
 from .install import DEFAULT_VERSION, ReleasePage, download, list_releases
 
@@ -203,15 +203,10 @@ _VIS_SESSION = re.compile(
 
 
 def _caller() -> str | None:
-    """Return the ID of the calling Vis session, or None outside a Vis session.
-
-    A Vis release older than the session API (October 2026) also gives None: its
-    reservations then have no owner, as before.
-    """
-    # Outside a bound session, vis.session raises RuntimeError.
+    """Return the ID of the calling Vis session, or None outside one."""
     try:
-        return vis.session.id
-    except (AttributeError, ImportError, RuntimeError):
+        return vis.Session.current().id
+    except (vis.errors.NotBound, vis.errors.NoSession):
         return None
 
 
@@ -258,12 +253,12 @@ def _execute(
 
 def _ask_secrets(labels: dict[str, str]) -> dict[str, str]:
     """Ask the person for each secret in one masked form; return plaintext by name."""
-    answer = vis.views.ask(
+    answer = vis.hitl.ask(
         "Browser step secrets",
-        [
+        *(
             {"name": name, "type": "password", "label": label}
             for name, label in labels.items()
-        ],
+        ),
         description="Spel types these values into the page. The model sees only their names.",
     )
     if not answer:
@@ -273,7 +268,9 @@ def _ask_secrets(labels: dict[str, str]) -> dict[str, str]:
     values = {}
     for name in labels:
         value = answer.reveal(name)
-        vis.secrets.forget(answer[name])
+        handle = answer[name]
+        if isinstance(handle, str):
+            vis.secrets.forget(handle)
         if not value:
             raise SpelError(
                 f"Secret {name} is empty; no step ran. Enter a value for it to start the batch."
@@ -299,9 +296,9 @@ def _pause_step(identifier: str | None, arguments: list[str]) -> dict[str, Any]:
     """Show a pause step in Vis and wait for Continue; return its result row."""
     title = (f"Browser step {identifier}" if identifier else "Browser step")[:120]
     seconds = int(arguments[3]) if len(arguments) == 4 else 900
-    answer = vis.views.ask(
+    answer = vis.hitl.ask(
         title,
-        [{"type": "paragraph", "text": arguments[1]}],
+        {"type": "paragraph", "text": arguments[1]},
         submit_label="Continue",
         cancel_label="Stop",
         timeout_ms=seconds * 1000,
@@ -423,14 +420,16 @@ class Spel:
     def spec(
         self, name: str | None = None
     ) -> (
-        vis.ToolSpec | vis.NamespaceSpec | tuple[vis.ToolSpec | vis.NamespaceSpec, ...]
+        vis.types.ToolSpec
+        | vis.types.NamespaceSpec
+        | tuple[vis.types.ToolSpec | vis.types.NamespaceSpec, ...]
     ):
         """Inspect the public SDK catalog. None lists namespaces. Use full names such as spel.snapshot.
 
         Does not install Spel, open a database, authenticate or start a browser. Unknown
         names raise ValueError. A name that is not a string or None raises TypeError.
         """
-        return vis.Catalog([vis.Symbol(self, name="spel")]).spec(name)
+        return vis.types.Catalog(_declare(self)).spec(name)
 
     def help(self, name: str | None = None) -> str:
         """Read browser tool documentation without installing Spel or starting a browser.
@@ -444,10 +443,10 @@ class Spel:
         """
         if name == "workflow":
             return _WORKFLOW_HELP
-        catalog = vis.Catalog([vis.Symbol(self, name="spel")])
+        catalog = vis.types.Catalog(_declare(self))
         if name is None:
             namespace = catalog.spec("spel")
-            assert isinstance(namespace, vis.NamespaceSpec)
+            assert isinstance(namespace, vis.types.NamespaceSpec)
             lines = [
                 f"{tool.name} — {tool.description.splitlines()[0]}"
                 for tool in namespace.members
@@ -1662,7 +1661,7 @@ def _presentation(label):
 
     def render(*, phase, result=None, error=None, args=(), kwargs=None, **_):
         if phase == "start":
-            return vis.ActivityPresentation(label, "Waiting for Spel")
+            return vis.activity.ActivityPresentation(label, "Waiting for Spel")
         if phase == "failure":
             text = str(error)
             if len(text.encode("utf-8")) > 16000:
@@ -1670,8 +1669,8 @@ def _presentation(label):
                     text.encode("utf-8")[:16000].decode("utf-8", errors="ignore")
                     + "\nError excerpt; full error returned to the caller."
                 )
-            return vis.ActivityPresentation(
-                label, "Spel operation failed", (vis.ActivityText(text),)
+            return vis.activity.ActivityPresentation(
+                label, "Spel operation failed", (vis.activity.ActivityText(text),)
             )
         if label == "Read browser reference" and isinstance(result, str):
             name = (kwargs or {}).get("name", args[-1] if args else "spel")
@@ -1679,19 +1678,19 @@ def _presentation(label):
             excerpt = text[:16000].decode("utf-8", errors="ignore")
             if len(text) > 16000:
                 excerpt += "\nReference excerpt; the complete document is returned to the caller."
-            return vis.ActivityPresentation(
-                label, str(name), (vis.ActivityMarkdown(excerpt),)
+            return vis.activity.ActivityPresentation(
+                label, str(name), (vis.activity.ActivityMarkdown(excerpt),)
             )
         if isinstance(result, ReleasePage):
             count = len(result.releases)
             summary = f"{count} release{'s' if count != 1 else ''}"
             if result.next_page is not None:
                 summary += f"; next page {result.next_page}"
-            return vis.ActivityPresentation(
+            return vis.activity.ActivityPresentation(
                 label,
                 summary,
                 (
-                    vis.ActivityText(
+                    vis.activity.ActivityText(
                         "\n".join(
                             f"{release.version}  {release.url}"
                             for release in result.releases
@@ -1705,11 +1704,11 @@ def _presentation(label):
             isinstance(item, ReservationStatus) for item in result
         ):
             count = len(result)
-            return vis.ActivityPresentation(
+            return vis.activity.ActivityPresentation(
                 label,
                 f"{count} reservation{'s' if count != 1 else ''}",
                 (
-                    vis.ActivityText(
+                    vis.activity.ActivityText(
                         "\n".join(
                             f"{item.label}  profile {item.profile or '-'}  "
                             f"{'started' if item.started else 'not started'}  "
@@ -1722,38 +1721,46 @@ def _presentation(label):
                 if result
                 else (),
             )
-        if isinstance(result, (vis.ToolSpec, vis.NamespaceSpec, tuple)):
+        if isinstance(result, (vis.types.ToolSpec, vis.types.NamespaceSpec, tuple)):
             specs = result if isinstance(result, tuple) else (result,)
             tools = tuple(
                 tool
                 for spec in specs
                 for tool in (
-                    spec.members if isinstance(spec, vis.NamespaceSpec) else (spec,)
+                    spec.members
+                    if isinstance(spec, vis.types.NamespaceSpec)
+                    else (spec,)
                 )
             )
-            return vis.ActivityPresentation(
+            return vis.activity.ActivityPresentation(
                 label,
                 f"{len(tools)} tools",
-                (vis.ActivityText("\n".join(tool.name for tool in tools)),)
+                (vis.activity.ActivityText("\n".join(tool.name for tool in tools)),)
                 if tools
                 else (),
             )
         if isinstance(result, Installation):
-            return vis.ActivityPresentation(
+            return vis.activity.ActivityPresentation(
                 label,
                 f"Spel {result.version}; browsers {'installed' if result.browsers_installed else 'not installed'}",
             )
         if isinstance(result, BrowserProfile):
-            return vis.ActivityPresentation(
-                label, f"Profile {result.name} ready", (vis.ActivityText(result.path),)
+            return vis.activity.ActivityPresentation(
+                label,
+                f"Profile {result.name} ready",
+                (vis.activity.ActivityText(result.path),),
             )
         if isinstance(result, Reservation):
             verb = "Handed over" if label == "Hand over browser session" else "Reserved"
-            return vis.ActivityPresentation(
-                label, f"{verb} {result.label}", (vis.ActivityText(result.name),)
+            return vis.activity.ActivityPresentation(
+                label,
+                f"{verb} {result.label}",
+                (vis.activity.ActivityText(result.name),),
             )
         if result is None:
-            return vis.ActivityPresentation(label, "No managed Spel installation")
+            return vis.activity.ActivityPresentation(
+                label, "No managed Spel installation"
+            )
         if isinstance(result, BrowserResult):
             data = result.data
             content = []
@@ -1769,20 +1776,20 @@ def _presentation(label):
                 if len(text.encode("utf-8")) > 20000:
                     text = text.encode("utf-8")[:20000].decode("utf-8", errors="ignore")
                     content.append(
-                        vis.ActivityText(
+                        vis.activity.ActivityText(
                             "Browser output excerpt; the complete result is returned to the caller."
                         )
                     )
-                content.append(vis.ActivityCode(text, language="json"))
+                content.append(vis.activity.ActivityCode(text, language="json"))
             if result.warnings:
                 content.append(
-                    vis.ActivityText(
+                    vis.activity.ActivityText(
                         result.warnings.encode("utf-8")[:4000].decode(
                             "utf-8", errors="ignore"
                         )
                     )
                 )
-            return vis.ActivityPresentation(label, summary, tuple(content))
+            return vis.activity.ActivityPresentation(label, summary, tuple(content))
         return None
 
     return render
@@ -1814,14 +1821,22 @@ _BINDINGS: list[tuple[str, str, bool, Literal["observation", "mutation"]]] = [
     ("release", "Release browser session", True, "mutation"),
 ]
 
-for method, label, show_start, tag in _BINDINGS:
-    setattr(
-        Spel,
-        method,
-        vis.extension.method(
+
+def _declare(spel: Spel, *, prompt: str | None = None) -> vis.Extension:
+    """Describe the same Spel tools for Vis and for offline discovery."""
+    ext = vis.Extension(
+        "vis-spel",
+        description="Verified Spel installation and reserved browser automation sessions.",
+        alias="spel",
+        prompt=prompt,
+    )
+    for method, label, show_start, tag in _BINDINGS:
+        ext.method(
+            getattr(Spel, method),
             tag=tag,
-            activity=vis.Activity(
+            activity=vis.activity.Activity(
                 label=label, show_start=show_start, render=_presentation(label)
             ),
-        )(getattr(Spel, method)),
-    )
+        )
+    ext.expose(spel, name="spel")
+    return ext

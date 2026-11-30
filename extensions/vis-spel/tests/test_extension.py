@@ -1,70 +1,61 @@
 import importlib.util
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
-import blockether.vis.extension as vis
 import pytest
+from blockether import vis
+from blockether.vis._declare import discover
 
 from vis_spel import BrowserProfile, BrowserResult, Installation, Reservation, Spel
 from vis_spel.install import Release, ReleasePage
 
 
-def _activity(method: object) -> vis.Activity:
-    """Read the Activity that vis.extension.method set on one tool function."""
-    activity = getattr(method, "__vis_symbol_activity__", None)
-    assert isinstance(activity, vis.Activity)
+def _activity(extension: vis.Extension, method: object) -> vis.activity.Activity:
+    """Read the renderer for one method declared on the extension."""
+    activity = extension._methods[id(method)][3]
+    assert isinstance(activity, vis.activity.Activity)
     return activity
 
 
-def _renderer(method: object) -> Callable[..., vis.ActivityPresentation]:
+def _renderer(
+    extension: vis.Extension, method: object
+) -> Callable[..., vis.activity.ActivityPresentation]:
     """Render the Activity of one tool function; each call must give a presentation."""
-    render = _activity(method).render
+    render = _activity(extension, method).render
     assert render is not None
 
-    def present(**kwargs: object) -> vis.ActivityPresentation:
+    def present(**kwargs: object) -> vis.activity.ActivityPresentation:
         presentation = render(**kwargs)
-        assert isinstance(presentation, vis.ActivityPresentation)
+        assert isinstance(presentation, vis.activity.ActivityPresentation)
         return presentation
 
     return present
 
 
 @pytest.fixture
-def extension(monkeypatch):
-    # Registration regression: the entrypoint called removed vis.register.
-    monkeypatch.setattr(vis, "_registration", {"spec": None})
-    registered = []
-    register_extension = vis.extension.register
-
-    def register(declaration):
-        register_extension(declaration)
-        registered.append(declaration)
-
-    monkeypatch.setattr(vis.extension, "register", register)
+def extension():
     spec = importlib.util.spec_from_file_location(
         "spel_entry", Path(__file__).parents[1] / "extension.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert len(registered) == 1
-    registration = vis._registration["spec"]
-    assert registration is not None
-    assert registration["name"] == "vis-spel"
-    return registered[0], module
+    return discover(module)
 
 
 def test_registration_and_all_activity_states(extension):
-    declaration, _ = extension
-    assert declaration.name == "vis-spel"
-    assert declaration.alias == "spel"
-    contract = declaration.symbols[0].contract
-    assert contract["name"] == "spel"
-    assert len(contract["members"]) == 23
-    for member in contract["members"]:
-        method = getattr(Spel, member["name"].split(".")[-1])
-        activity = method.__vis_symbol_activity__
-        assert isinstance(activity, vis.Activity)
+    assert extension.name == "vis-spel"
+    assert extension.alias == "spel"
+    (namespace,) = cast(list[dict[str, Any]], extension.to_declaration()["symbols"])
+    assert namespace["name"] == "spel"
+    assert len(namespace["methods"]) == 23
+    for member in namespace["methods"]:
+        method = getattr(Spel, member["name"])
+        activity = _activity(extension, method)
+        assert member["activity"]["label"] == activity.label
+        assert member["activity"]["show_start"] == activity.show_start
+        assert isinstance(activity, vis.activity.Activity)
         assert activity.label and activity.render is not None
         assert activity.label[0].isupper()
         assert not activity.label.isupper()
@@ -72,28 +63,35 @@ def test_registration_and_all_activity_states(extension):
             result = activity.render(
                 phase=phase, error=RuntimeError("specific failure")
             )
-            assert isinstance(result, vis.ActivityPresentation)
+            assert isinstance(result, vis.activity.ActivityPresentation)
             if phase == "failure":
                 assert "specific failure" in str(result.content)
         assert isinstance(
             activity.render(
                 phase="success", result=BrowserResult("agent-test", "open", {})
             ),
-            vis.ActivityPresentation,
+            vis.activity.ActivityPresentation,
         )
-    assert _activity(Spel.installed).show_start is False
-    assert _activity(Spel.help).show_start is False
-    assert _activity(Spel.prepare_profile).show_start is False
-    assert _activity(Spel.reserve).show_start is False
-    assert _activity(Spel.health).show_start is False
-    assert _activity(Spel.install).show_start is True
-    assert _activity(Spel.releases).show_start is True
-    assert getattr(Spel.evaluate, "__vis_symbol_tag__", None) == "mutation"
+    assert _activity(extension, Spel.installed).show_start is False
+    assert _activity(extension, Spel.help).show_start is False
+    assert _activity(extension, Spel.prepare_profile).show_start is False
+    assert _activity(extension, Spel.reserve).show_start is False
+    assert _activity(extension, Spel.health).show_start is False
+    assert _activity(extension, Spel.install).show_start is True
+    assert _activity(extension, Spel.releases).show_start is True
+    assert (
+        next(
+            member["tag"]
+            for member in namespace["methods"]
+            if member["name"] == "evaluate"
+        )
+        == "mutation"
+    )
 
 
 # Regression, issue #137: command syntax was absent from the help Activity.
 def test_help_activity_shows_command_syntax(extension):
-    render = _renderer(Spel.help)
+    render = _renderer(extension, Spel.help)
     spel = Spel()
     document = spel.help("spel.command")
     presentation = render(
@@ -104,7 +102,7 @@ def test_help_activity_shows_command_syntax(extension):
 
 
 def test_activity_preserves_failure_empty_and_bounded_data(extension):
-    render = _renderer(Spel.snapshot)
+    render = _renderer(extension, Spel.snapshot)
     assert "No managed" in render(phase="success", result=None).summary
     assert (
         "0.9.33"
@@ -148,7 +146,7 @@ def test_activity_preserves_failure_empty_and_bounded_data(extension):
 
 
 def test_release_activity_shows_versions_count_and_pagination(extension):
-    render = _renderer(Spel.releases)
+    render = _renderer(extension, Spel.releases)
     result = ReleasePage(
         (
             Release(

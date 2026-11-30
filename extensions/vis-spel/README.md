@@ -4,12 +4,12 @@ Automate a browser with the Spel CLI. Verify the native installation, reserve a 
 
 ## Install
 
-Requires Vis / `vis-agent` **0.7.1+**, Python 3.12+, Git and uv. Review the source before you use `--trust`.
+Requires Vis / `vis-agent` **0.8.0+**, Python 3.12+, Git and uv. Review the source before you use `--trust`.
 
 ```bash
-vis-agent extension install https://github.com/Blockether/spel --subdirectory extensions/vis-spel --version 0.1.40 --trust
+vis-agent extension install https://github.com/Blockether/spel --subdirectory extensions/vis-spel --version 0.2.0 --trust
 vis-agent extension versions Blockether/spel --subdirectory extensions/vis-spel
-vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.1.40 --trust
+vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.2.0 --trust
 vis-agent extension rollback Blockether/spel --subdirectory extensions/vis-spel --version 0.1.1 --trust
 ```
 
@@ -37,7 +37,7 @@ Keep one reservation for the task. Snapshot before you act. Release the reservat
 In your own extension, use `vis.tools.spel` to share the same managed session. This example keeps a sign-in open while the person uses the browser:
 
 ```python
-import blockether.vis.extension as vis
+from blockether import vis
 
 
 class Portal:
@@ -68,14 +68,12 @@ class Portal:
         vis.tools.spel.release(session)
 
 
-vis.extension.register(
-    vis.Extension(
-        name="portal",
-        description="Portal balance through managed Spel sessions.",
-        alias="portal",
-        symbols=[vis.Symbol(Portal(), name="portal")],
-    )
+ext = vis.Extension(
+    "portal",
+    description="Portal balance through managed Spel sessions.",
+    alias="portal",
 )
+ext.expose(Portal(), name="portal")
 ```
 
 See the [browser guide](docs/browser-workflows.md) for native versions, private profiles, batch steps, CDP and Lightpanda.

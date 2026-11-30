@@ -1,8 +1,6 @@
 """Vis registration and human-facing Activities. The browser logic lives in vis_spel."""
 
-import blockether.vis.extension as vis
-
-from vis_spel import Spel
+from vis_spel import Spel, _declare
 
 PROMPT = r"""# Browser automation with Spel
 
@@ -22,12 +20,4 @@ authentication. Leave login, CAPTCHA and two-factor authentication to
 private human input.
 """
 
-vis.extension.register(
-    vis.Extension(
-        name="vis-spel",
-        description="Verified Spel installation and reserved browser automation sessions.",
-        alias="spel",
-        symbols=[vis.Symbol(Spel(), name="spel")],
-        prompt=PROMPT,
-    )
-)
+ext = _declare(Spel(), prompt=PROMPT)

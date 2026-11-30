@@ -79,9 +79,9 @@ def test_registration_sdk_requirement_matches_docs_and_lock():
         for value in project["dependencies"]
         if (dependency := Requirement(value)).name == "vis-agent"
     )
-    assert "0.7.1" in requirement.specifier
-    assert "0.5.30" not in requirement.specifier
-    assert "Vis / `vis-agent` **0.7.1+**" in README
+    assert "0.8.0" in requirement.specifier
+    assert "0.7.3" not in requirement.specifier
+    assert "Vis / `vis-agent` **0.8.0+**" in README
     locked_sdk = next(
         package
         for package in tomllib.loads((PROJECT / "uv.lock").read_text())["package"]
@@ -99,9 +99,11 @@ def test_readme_python_examples_compile():
 # `spel --session` commands, because no example showed the managed vis.tools path.
 def test_readme_domain_tool_example_uses_the_managed_reservation(tmp_path, monkeypatch):
     import json
+    from types import ModuleType
 
-    import blockether.vis.extension as vis
     import pytest
+    from blockether import vis
+    from blockether.vis._declare import discover
 
     import vis_spel
     from vis_spel import Spel, SpelError
@@ -128,16 +130,15 @@ def test_readme_domain_tool_example_uses_the_managed_reservation(tmp_path, monke
         vis_spel, "_caller", lambda: "11111111-1111-4111-8111-111111111111"
     )
     monkeypatch.setattr(vis, "tools", Mock(spel=spel), raising=False)
-    registered = []
-    monkeypatch.setattr(vis.extension, "register", registered.append)
-    namespace = {}
-    exec(compile(code, "README.md", "exec"), namespace)
-    assert [extension.name for extension in registered] == ["portal"]
-    portal = namespace["Portal"]()
+    module = ModuleType("portal_example")
+    exec(compile(code, "README.md", "exec"), vars(module))
+    ext = discover(module)
+    assert ext.name == "portal"
+    portal = module.Portal()
 
     session = portal.sign_in()
     # A reload or a new turn finds the same reservation, not a second profile.
-    assert namespace["Portal"]().sign_in() == session
+    assert module.Portal().sign_in() == session
     with pytest.raises(RuntimeError, match="Finish the sign-in"):
         portal.balance(session)
     answers.append((1, json.dumps({"error": "page crashed"}), ""))
