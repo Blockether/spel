@@ -5066,6 +5066,8 @@
           flag-keys (dissoc flags :session :headless :json :confirm-actions :command-budget)
           command-id (str "r-" (java.util.UUID/randomUUID))
           cmd-with-flags (cond-> (with-command-budget (assoc command :_command_id command-id) flags)
+                           (and (= "snapshot" action-name) (not (:json flags)))
+                           (assoc :_text_only true)
                            (seq flag-keys)
                            (assoc :_flags (into {} (map (fn [[k v]] [(name k) v]) flag-keys))))
           ;; The transport must outlast the daemon, including persisted defaults.

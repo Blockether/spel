@@ -3882,6 +3882,17 @@
 
   (around [f] (core/with-testing-browser ((:around with-test-server) (fn [] ((:around with-daemon-state) f)))))
 
+  (it "omits JSON fields from the text reply but retains its clickable refs"
+    (cmd "navigate" {"url" "data:text/html,<title>Before</title><meta name='description' content='Fixture'><button onclick=\"document.title='After'\">Click me</button>"})
+    (let [full (cmd "snapshot" {})
+          text (cmd "snapshot" {"_text_only" true})
+          ref  (ffirst (filter (fn [[_ info]] (= "button" (:role info))) (:refs full)))]
+      (expect (= (select-keys full [:snapshot :url :title :description]) text))
+      (expect (= "Fixture" (:description text)))
+      (expect (str/includes? (:snapshot text) (str "[@" ref "]")))
+      (cmd "click" {"selector" (str "@" ref)})
+      (expect (= "After" (:title (cmd "title" {}))))))
+
   (describe "snapshot includes structured refs map"
 
     (it "snapshot result contains :refs map with role for each ref"

@@ -2979,7 +2979,10 @@
 (defn- filter-snapshot-tree
   "Applies snapshot filters to the tree string."
   [tree {:strs [interactive cursor compact depth flat]}]
-  (if (or (nil? tree) (str/blank? tree))
+  (if (or (str/blank? tree)
+        (and (not (or interactive compact depth flat))
+          (not (str/includes? tree "\r\n"))
+          (not (str/ends-with? tree "\n"))))
     tree
     (let [lines (str/split-lines tree)
           lines (if interactive
@@ -4302,18 +4305,21 @@
             tree       (cond-> (filter-snapshot-tree (or (:tree snap) "") (dissoc params "interactive"))
                          (:truncated snap)
                          (str "\n" (snapshot/truncation-note (:truncated snap))))
-            structured (build-structured-refs (:refs snap))]
-        (cond-> {:snapshot tree :refs_count (:counter snap) :url (page/url (pg)) :title (page/title (pg))
-                 :refs structured :pages @!pages}
-          frame                       (assoc :frame (:selector (:frame @!state)))
-          (:truncated snap)           (assoc :truncated (:truncated snap))
-          (:viewport snap)            (assoc :viewport (:viewport snap))
-          (:device snap)              (assoc :device (:device snap))
-          (page-description)          (assoc :description (page-description))
-          no-network?                 (dissoc :network)
-          no-console?                 (dissoc :console)
-          (not no-network?)           (assoc :network (tab-entries @!network-window false))
-          (not no-console?)           (assoc :console (tab-entries @!console-window false)))))))
+            description (page-description)
+            text-data   (cond-> {:snapshot tree :url (page/url (pg)) :title (page/title (pg))}
+                          description (assoc :description description))]
+        (if (get params "_text_only")
+          text-data
+          (cond-> (assoc text-data
+                    :refs_count (:counter snap)
+                    :refs (build-structured-refs (:refs snap))
+                    :pages @!pages)
+            frame             (assoc :frame (:selector (:frame @!state)))
+            (:truncated snap) (assoc :truncated (:truncated snap))
+            (:viewport snap)  (assoc :viewport (:viewport snap))
+            (:device snap)    (assoc :device (:device snap))
+            (not no-network?) (assoc :network (tab-entries @!network-window false))
+            (not no-console?) (assoc :console (tab-entries @!console-window false))))))))
 
 (defn- new-tab-modifier
   "Returns the keyboard modifier that opens a link in a new tab on the current
