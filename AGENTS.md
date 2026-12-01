@@ -13,6 +13,7 @@ Spel owns Clojure Playwright, SCI, and the daemon and CLI.
 
 - Browser work -> load the `spel` skill. Use one unique `agent-<timestamp>` session with the same `--session` on every command; never use the default. Close it at the end.
 - Click -> inspect `snapshot -i -c` and use its `@refs`. Report geometry as `[pos:X,Y W×H]` numbers, not as a picture description; use `get box <sel>` for one element.
+- Prove a visual change -> `screenshot -a [--viewport] <path>` or `overview`. Add `--text` for prose. Scope a busy capture with `-s <sel>` or `-d N`; limit text with `--max-output N`.
 - Change snapshot or screenshot rules -> keep `templates/agents/spel.md` and `templates/skills/spel/SKILL.md` in step.
 - Lint flags an unused public var -> keep it unless there is a reason to remove the API.
 - Bug report -> run its steps on the reported surface before edits. If it does not reproduce, narrow or refute the report; do not fix a different bug.
