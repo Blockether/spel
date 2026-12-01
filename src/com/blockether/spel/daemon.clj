@@ -1155,6 +1155,9 @@
 (defonce ^:private !recent-commands (atom []))
 (defonce ^:private !commands-total (atom 0))
 (defonce ^:private !last-command-at (atom nil))
+;; When work, not a diagnostic, last arrived or finished. The session idle timer
+;; counts from here.
+(defonce ^:private !last-work-at (atom nil))
 ;; nil until this process starts serving. A `System/currentTimeMillis` evaluated
 ;; here is baked into the native image at BUILD time, so every daemon reported
 ;; the age of the binary — the first #125 report diagnosed a "9-day-old daemon"
@@ -1224,6 +1227,8 @@
       (swap! !ledger dissoc id))
     (swap! !commands-total inc)
     (reset! !last-command-at (System/currentTimeMillis))
+    (when-not (:observer entry)
+      (reset! !last-work-at (System/currentTimeMillis)))
     entry))
 
 (def ^:private max-remembered-response-bytes
@@ -5714,22 +5719,43 @@
     (.cancel fut false)
     (reset! !session-idle-future nil)))
 
+(defn- work-in-flight?
+  "Whether a command that does work, not a diagnostic, is in the ledger."
+  []
+  (boolean (some (complement :observer) (vals @!ledger))))
+
+(defn- idle-remaining-ms
+  "Milliseconds until the daemon is idle for `timeout-ms`: 0 when it is idle now,
+   nil while work runs. With no work yet, the daemon is idle since its timer started."
+  [timeout-ms now last-work-at busy?]
+  (when-not busy?
+    (max 0 (- (long timeout-ms) (- (long now) (long (or last-work-at 0)))))))
+
 (defn- schedule-session-idle-shutdown!
   "Schedules daemon auto-shutdown after session idle timeout.
-   Called on daemon start and reset on every command.
-   Does nothing if timeout is 0 (disabled)."
-  []
-  (cancel-session-idle-shutdown!)
-  (let [timeout-ms (long @!session-idle-timeout-ms)]
-    (when (pos? timeout-ms)
-      (let [fut (.schedule !session-idle-scheduler
-                  ^Runnable (fn session-idle-shutdown []
-                              (stop-daemon! (str "session idle timeout ("
-                                              (human-duration timeout-ms)
-                                              ") — no commands received")))
-                  timeout-ms
-                  TimeUnit/MILLISECONDS)]
-        (reset! !session-idle-future fut)))))
+   Called on daemon start and reset on every command that does work.
+   When the timer fires while work runs, or less than the timeout after the
+   last work, it waits again. Does nothing if timeout is 0 (disabled)."
+  ([] (schedule-session-idle-shutdown! (long @!session-idle-timeout-ms)))
+  ([delay-ms]
+   (cancel-session-idle-shutdown!)
+   (let [timeout-ms (long @!session-idle-timeout-ms)]
+     (when (pos? timeout-ms)
+       (let [fut (.schedule !session-idle-scheduler
+                   ^Runnable (fn session-idle-shutdown []
+                               (let [left (idle-remaining-ms timeout-ms
+                                            (System/currentTimeMillis)
+                                            @!last-work-at
+                                            (work-in-flight?))]
+                                 (cond
+                                   (nil? left) (schedule-session-idle-shutdown! timeout-ms)
+                                   (pos? (long left)) (schedule-session-idle-shutdown! left)
+                                   :else (stop-daemon! (str "session idle timeout ("
+                                                         (human-duration timeout-ms)
+                                                         ") — no commands received")))))
+                   (long delay-ms)
+                   TimeUnit/MILLISECONDS)]
+         (reset! !session-idle-future fut))))))
 
 ;; --- Phase 5: Connect CDP ---
 
@@ -7548,8 +7574,11 @@
           flags   (get cmd "_flags")
           request-id (get cmd "_command_id")
           params  (dissoc cmd "action" "_flags" "_command_id")]
-      ;; Reset session idle timer — any command counts as activity
-      (schedule-session-idle-shutdown!)
+      ;; Reset the session idle timer. A diagnostic such as `health` or a
+      ;; `session list` probe only watches the daemon: it is not activity.
+      (when-not (observer-command? action params)
+        (reset! !last-work-at (System/currentTimeMillis))
+        (schedule-session-idle-shutdown!))
       ;; Provider conflicts and unsupported iOS capabilities are rejected BEFORE
       ;; flags merge, so a failed command cannot change the session identity.
       (if-let [rejection (or (session-provider-conflict flags)

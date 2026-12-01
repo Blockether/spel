@@ -494,6 +494,60 @@
             (expect (.isCancelled ^java.util.concurrent.ScheduledFuture fut))
             (expect (nil? @future-atom)))
           (finally
+            (reset! timeout-atom orig))))))
+
+  (describe "idle-remaining-ms"
+    (it "is nil while work runs"
+      (expect (nil? (#'sut/idle-remaining-ms 1000 5000 0 true))))
+    (it "counts from the last work"
+      (expect (= 400 (#'sut/idle-remaining-ms 1000 5000 4400 false)))
+      (expect (= 0 (#'sut/idle-remaining-ms 1000 5000 3000 false)))
+      (expect (= 0 (#'sut/idle-remaining-ms 1000 5000 nil false)))))
+
+  ;; Regression: the timer stopped a daemon while a long command ran, and
+  ;; diagnostics such as `session list` kept an unused daemon alive.
+  (describe "timer"
+    (it "waits while work runs and stops the daemon after it"
+      (let [future-atom (deref #'sut/!session-idle-future)
+            timeout-atom (deref #'sut/!session-idle-timeout-ms)
+            ledger (deref #'sut/!ledger)
+            last-work (deref #'sut/!last-work-at)
+            orig @timeout-atom
+            stops (atom 0)]
+        (reset! timeout-atom 50)
+        (reset! last-work nil)
+        (swap! ledger assoc "idle-test" {:id "idle-test" :action "eval" :observer false})
+        (try
+          (with-redefs [sut/stop-daemon! (fn [_] (swap! stops inc))]
+            (#'sut/schedule-session-idle-shutdown!)
+            (Thread/sleep 300)
+            (expect (= 0 @stops))
+            (expect (some? @future-atom))
+            (swap! ledger dissoc "idle-test")
+            (reset! last-work (System/currentTimeMillis))
+            (Thread/sleep 300)
+            (expect (= 1 @stops)))
+          (finally
+            (swap! ledger dissoc "idle-test")
+            (#'sut/cancel-session-idle-shutdown!)
+            (reset! timeout-atom orig)))))
+
+    (it "ignores a diagnostic in the ledger"
+      (let [timeout-atom (deref #'sut/!session-idle-timeout-ms)
+            ledger (deref #'sut/!ledger)
+            orig @timeout-atom
+            stops (atom 0)]
+        (reset! timeout-atom 50)
+        (reset! (deref #'sut/!last-work-at) nil)
+        (swap! ledger assoc "idle-probe" {:id "idle-probe" :action "health" :observer true})
+        (try
+          (with-redefs [sut/stop-daemon! (fn [_] (swap! stops inc))]
+            (#'sut/schedule-session-idle-shutdown!)
+            (Thread/sleep 300)
+            (expect (= 1 @stops)))
+          (finally
+            (swap! ledger dissoc "idle-probe")
+            (#'sut/cancel-session-idle-shutdown!)
             (reset! timeout-atom orig)))))))
 
 (defdescribe click-diagnostics-test
