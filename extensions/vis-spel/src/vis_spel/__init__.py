@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -197,6 +198,8 @@ _URL_SCHEMES = ("http", "https", "file", "data", "about")
 # Steps of spel.batch that the extension runs itself, not the browser.
 _VIS_STEPS = {"log", "pause"}
 _MAX_OUTPUT = 4 * 1024 * 1024
+# A daemon that receives no work for 15 minutes stops itself and its browser.
+_IDLE_TIMEOUT_MS = 15 * 60 * 1000
 _VIS_SESSION = re.compile(
     r"(?:vis_session_id#)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 )
@@ -229,6 +232,8 @@ def _execute(
             process = subprocess.run(
                 [binary, *args],
                 input=stdin,
+                # The daemon that this command starts inherits the limit.
+                env={**os.environ, "SPEL_SESSION_IDLE_TIMEOUT": str(_IDLE_TIMEOUT_MS)},
                 text=True,
                 encoding="utf-8",
                 stdout=stdout,

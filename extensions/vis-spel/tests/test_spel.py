@@ -1,4 +1,5 @@
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
 
@@ -1212,3 +1213,12 @@ def test_failed_switch_retains_installation_and_reservations(
         spel.install("0.9.34")
     assert Spel(spel._home).installed() == previous
     assert spel._reservation(lease.id)["executable"] == str(binaries["0.9.33"])
+
+
+def test_a_spel_daemon_stops_after_15_idle_minutes(monkeypatch):
+    monkeypatch.setenv("SPEL_SESSION_IDLE_TIMEOUT", "0")
+    code, output, _ = vis_spel._execute(
+        sys.executable,
+        ["-c", "import os; print(os.environ['SPEL_SESSION_IDLE_TIMEOUT'])"],
+    )
+    assert (code, output.strip()) == (0, "900000")
