@@ -299,11 +299,10 @@ A domain extension calls the managed tools through `vis.tools`. The calls run in
 the calling session, show their own nested Activity and use the reservation, profile
 and native binary that vis-spel manages.
 
-See the [managed portal example](../README.md#use).
-
+See the [managed portal example](../README.md#from-your-code).
 
 - `reserve` answers a `Reservation` with `id`, `name` and `label`. Browser tools
-  answer a `BrowserResult`, whose `data` holds the native JSON, here `data["result"]`.
+  answer a `BrowserResult`, whose `data` holds the native JSON, here `data.get("result")`.
 - Keep the reservation from `sign_in` while the person types the password and the
   two-factor code in the visible browser. Do not release it until the task is done.
 - A failed Spel call raises in your method, with the Spel message. Let it propagate.

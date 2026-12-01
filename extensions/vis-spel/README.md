@@ -1,6 +1,6 @@
 # Spel for Vis
 
-Automate a browser with the Spel CLI. Verify the native installation, reserve a browser session, and use CDP, JavaScript, snapshots and screenshots.
+Automate a browser from Vis. Reserve a session and use snapshots to inspect the page before you act.
 
 ## Install
 
@@ -13,11 +13,17 @@ vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --
 vis-agent extension rollback Blockether/spel --subdirectory extensions/vis-spel --version 0.1.1 --trust
 ```
 
-Install once. Use `versions`, `update` or `rollback` only when you need to change versions. Reload Vis after a change.
+Reload Vis after you install, update, or roll back.
 
-## Use
+## Use in `py3`
 
-Use the `spel.*` tools in `py3`. First call `spel.installed()` to check for a native binary. If none is selected, call `spel.install()`.
+Check whether you have a native Spel binary:
+
+```python
+await spel.installed()
+```
+
+If the result is `None`, ask the person before you run `await spel.install()`.
 
 | Tools | Use |
 | --- | --- |
@@ -34,7 +40,9 @@ Use the `spel.*` tools in `py3`. First call `spel.installed()` to check for a na
 
 Keep one reservation for the task. Snapshot before you act. Release the reservation when the task ends.
 
-In your own extension, use `vis.tools.spel` to share the same managed session. This example keeps a sign-in open while the person uses the browser:
+## From your code
+
+Call `vis.tools.spel` from a synchronous Vis extension callback. Keep the reservation open while the person signs in:
 
 ```python
 from blockether import vis
@@ -45,10 +53,9 @@ class Portal:
 
     def sign_in(self) -> str:
         """Open the portal sign-in for the person. Returns the reservation id."""
-        mine = vis.tools.spel.reservations(label="portal")
-        if mine and mine[0].id:
-            # This session already holds it, for example after a reload.
-            return mine[0].id
+        for lease in vis.tools.spel.reservations(label="portal"):
+            if lease.is_owned and lease.id:
+                return lease.id
         vis.tools.spel.prepare_profile("portal")
         lease = vis.tools.spel.reserve("portal", headed=True, profile="portal")
         vis.tools.spel.open(lease.id, "https://portal.example/login")
@@ -59,9 +66,11 @@ class Portal:
         result = vis.tools.spel.evaluate(
             session, "() => document.querySelector('#balance')?.textContent ?? null"
         )
-        if result.data["result"] is None:
+        data = result.data
+        balance = data.get("result") if isinstance(data, dict) else None
+        if not isinstance(balance, str) or not balance.strip():
             raise RuntimeError("No balance is visible. Finish the sign-in first.")
-        return result.data["result"]
+        return balance.strip()
 
     def finish(self, session: str) -> None:
         """Close the browser. The profile keeps the sign-in for later visits."""
