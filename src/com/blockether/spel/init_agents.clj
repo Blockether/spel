@@ -66,7 +66,8 @@
 
 (def ^:private reference-files
   "All reference files to scaffold alongside the skill and agent."
-  ["START_HERE.md" "CAPABILITIES.md" "FULL_API.md" "CONSTANTS.md"
+  ["START_HERE.md" "EVIDENCE.md" "SIGN_IN.md" "EXTRACT.md"
+   "CAPABILITIES.md" "FULL_API.md" "CONSTANTS.md"
    "COMMON_PROBLEMS.md" "ENVIRONMENT_VARIABLES.md" "SESSION_COMMON.md"
    "ASSERTIONS_EVENTS.md" "API_TESTING.md"
    "ALLURE_REPORTING.md" "CI_WORKFLOWS.md"
@@ -86,7 +87,7 @@
         testing-conventions-resource (str "flavours/" flavour "/testing-conventions.md")
         skill-files (into [["skills/spel/SKILL.md"
                             (str skill-dir "/SKILL.md")
-                            "API reference skill"
+                            "Spel decision and graph lanes"
                             "+"
                             nil]
                            [testing-conventions-resource
@@ -613,8 +614,11 @@
       (println "")
       (println (str "     :deps {com.blockether/spel {:mvn/version \"" @spel-version "\"}}"))
       (println "")
-      (println "  3. Use spel for browser automation:")
-      (println "     spel open https://example.org"))
+      (println "  3. Open and inspect a page in your own session:")
+      (println "     SESSION=\"agent-$(date +%s)-$$\"")
+      (println "     spel --session \"$SESSION\" open https://example.org &&")
+      (println "     spel --session \"$SESSION\" snapshot -i -c")
+      (println "     spel --session \"$SESSION\" close"))
     (let [ct? (= "clojure-test" flavour)]
       (if (= "opencode" harness-target)
         (println "Done! Use @spel to get started.")

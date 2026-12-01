@@ -1,74 +1,23 @@
-# Capabilities
+# Find a Spel reference
 
-**Use when:** Find which reference owns an unfamiliar capability; this inventory is not a setup checklist.
+**Use when:** No graph lane in `SKILL.md` fits the task. Read only the matching reference.
 
-Compact inventory of main spel capability areas.
-
-## Browser control
-
-- Open, navigate, reload, back, forward
-- Click, fill, type, drag, hover, focus, keyboard, mouse
-- Tabs, dialogs, frames, viewport, devices, media, geolocation
-
-Primary references:
-- `references/FULL_API.md`
-- `references/PAGE_LOCATORS.md`
-- `references/FRAMES_INPUT.md`
-
-## Snapshot-driven interaction
-
-- Accessibility snapshots with element refs
-- Interactive snapshots, compact snapshots, annotated screenshots
-- Selector and ref-first workflows for reliable automation
-
-Primary references:
-- `references/SELECTORS_SNAPSHOTS.md`
-- `references/START_HERE.md`
-
-## SCI eval and scripting
-
-- `eval-sci` execution with implicit page/context state
-- File-based scripts and arg passing
-- Clojure + Java interop in sandbox
-
-Primary references:
-- `references/EVAL_GUIDE.md`
-- `references/FULL_API.md`
-
-## Testing and assertions
-
-- Lazytest and clojure.test generation patterns
-- Assertions, events, API testing, snapshot testing
-- Allure reporting and CI workflows
-
-Primary references:
-- `references/ASSERTIONS_EVENTS.md`
-- `references/API_TESTING.md`
-- `references/ALLURE_REPORTING.md`
-
-## Automation and CDP
-
-- Browser profiles and persistent auth
-- Explicit CDP attach, auto-connect, auto-launch, session ownership rules
-- Network routing and response inspection
-
-Primary references:
-- `references/PROFILES_CDP.md`
-- `references/BROWSER_OPTIONS.md`
-- `references/NETWORK_ROUTING.md`
-
-## iOS provider — native + hybrid WKWebView
-
-- `--provider ios` drives installed apps / Simulator `.app` via Appium/XCUITest;
-  `NATIVE_APP` snapshots give `@refs`, `with-webview-context` reaches WKWebViews
-
-Primary references:
-- `references/IOS_PROVIDER.md`
-
-## Reports
-
-- Shared HTML/Markdown report templates
-
-Primary references:
-- `references/spel-report.html`
-- `references/spel-report.md`
+- Tabs and batching -> `references/SESSION_COMMON.md`
+- Profiles, saved state and CDP -> `references/PROFILES_CDP.md`
+- Browser, device and launch options -> `references/BROWSER_OPTIONS.md`
+- Environment variables and config -> `references/ENVIRONMENT_VARIABLES.md`
+- Snapshot refs and annotations -> `references/SELECTORS_SNAPSHOTS.md`
+- Stable locators and page objects -> `references/PAGE_LOCATORS.md`
+- Navigation and readiness -> `references/NAVIGATION_WAIT.md`
+- Frames, keyboard and mouse -> `references/FRAMES_INPUT.md`
+- Assertions and events -> `references/ASSERTIONS_EVENTS.md`
+- API test fixtures and page cookies -> `references/API_TESTING.md`
+- Network interception -> `references/NETWORK_ROUTING.md`
+- CLI recording and code generation -> `references/CODEGEN_CLI.md`
+- Search engine results -> `references/SEARCH_API.md`
+- PDF, stitched images or video -> `references/PDF_STITCH_VIDEO.md`
+- Visual reports and slides -> `references/PRESENTER_SKILL.md`
+- Allure reports -> `references/ALLURE_REPORTING.md`
+- CI workflows -> `references/CI_WORKFLOWS.md`
+- Roles, enums and device presets -> `references/CONSTANTS.md`
+- Exact API -> `spel <command> --help` for CLI; `(spel/help "spel/name")` for SCI. For a cross-surface lookup, use `references/FULL_API.md`; search for the symbol instead of reading the whole file.

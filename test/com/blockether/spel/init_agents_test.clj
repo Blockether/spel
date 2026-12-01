@@ -379,17 +379,19 @@
   (it "treats the runtime binary as authoritative when a generated skill is stale"
     (let [skill (#'sut/read-template
                  "skills/spel/SKILL.md")]
-      (expect (str/includes? skill "This skill and each shipped reference were generated from spel **{{version}}**"))
-      (expect (str/includes? skill "automatically checks their release markers"))
+      (expect (str/includes? skill "version: \"{{version}}\""))
+      (expect (str/includes? skill "trust `spel <command> --help`"))
+      (expect (str/includes? skill "Spel checks release markers"))
       (expect (not (str/includes? skill "The installed skill matches spel")))))
 
-  (it "resolves the shared example session name once"
-    (doseq [path ["skills/spel/SKILL.md" "skills/spel/references/START_HERE.md"]]
-      (let [content (#'sut/read-template path)]
-        (expect (= 1 (count (re-seq #"(?m)^SESSION=" content))))
-        (expect (str/includes? content "export SPEL_SESSION=\"$SESSION\""))
-        (expect (str/includes? content "spel --session \"$SESSION\""))
-        (expect (not (re-find #"spel --session .*date" content))))))
+  (it "resolves the session name once and uses it for browser commands"
+    (let [skill (#'sut/read-template "skills/spel/SKILL.md")
+          guide (#'sut/read-template "skills/spel/references/START_HERE.md")]
+      (expect (= 1 (count (re-seq #"SESSION=" skill))))
+      (expect (str/includes? skill "spel --session \"$SESSION\" close"))
+      (expect (not (str/includes? guide "SESSION=")))
+      (doseq [command (re-seq #"`spel [^`]+`" guide)]
+        (expect (str/starts-with? command "`spel --session \"$SESSION\"")))))
 
   (it "documents the public iOS measurement and recovery loop"
     (let [ios (#'sut/read-template
@@ -406,7 +408,7 @@
           skill (#'sut/read-template "skills/spel/SKILL.md")]
       (expect (str/includes? agent "spel/with-webview-context"))
       (expect (str/includes? agent "first observable matching frame"))
-      (expect (str/includes? agent "raw Appium is diagnostic evidence"))
+      (expect (str/includes? agent "Raw Appium is diagnostic evidence"))
       (expect (str/includes? skill "spel --session <name> health --json"))
       (expect (str/includes? skill "spel --session <name> logs -n 100"))))
 
@@ -577,7 +579,14 @@
           (let [skill (slurp (java.io.File. root (str skill-dir "/SKILL.md")))]
             (expect (str/includes? skill (str "compatibility: " harness)))
             (expect (str/includes? skill "(selected by `--flavour`)"))
-            (expect (str/includes? skill "Generated `TESTING_CONVENTIONS.md` in `references/`")))
+            (doseq [reference ["START_HERE.md" "EVIDENCE.md" "SIGN_IN.md"
+                               "TESTING_CONVENTIONS.md" "EXTRACT.md"]]
+              (let [routes (filter #(str/includes? % (str "`references/" reference "`"))
+                             (str/split-lines skill))]
+                (expect (= 1 (count routes)))
+                (doseq [route routes]
+                  (expect (= 3 (count (str/split route #" -> "))))
+                  (expect (= 1 (count (re-seq #"references/" route))))))))
           (doseq [[_ out] specs
                   :let [content (slurp (java.io.File. root out))]]
             (expect (not (re-find #"\{\{(?:ns|version|testing-conventions)\}\}" content)))

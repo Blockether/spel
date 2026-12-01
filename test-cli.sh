@@ -1786,7 +1786,8 @@ else
 fi
 
 TOTAL_COUNT=$((TOTAL_COUNT + 1))
-if grep -qi 'verify.*observable' "$OC_AGENT_FILE" && grep -q 'command alone does not prove completion' "$OC_SKILL_FILE"; then
+if grep -Fq 'run the flow and verify the resulting state' "$OC_AGENT_FILE" &&
+   grep -Fq 'verify the result in the DOM' "$OC_SKILL_FILE"; then
   pass "agent and skill require observable verification"
 else
   fail "agent and skill require observable verification" "Expected evidence beyond command success"
@@ -2392,10 +2393,16 @@ assert_contains "force creates spel agent" "$OUT" "spel agent"
 
 SINGLE_AGENT_FILE="$SINGLE_TMP/.opencode/agents/spel.md"
 SINGLE_SKILL_FILE="$SINGLE_TMP/.opencode/skills/spel/SKILL.md"
-assert_contains "skill owns session discipline" "$(cat "$SINGLE_SKILL_FILE")" "one unique named session"
+TOTAL_COUNT=$((TOTAL_COUNT + 1))
+if grep -Fq 'SESSION="agent-$(date +%s)-$$"' "$SINGLE_SKILL_FILE" &&
+   grep -Fq 'pass `--session "$SESSION"` every time. Never use the default session' "$SINGLE_SKILL_FILE"; then
+  pass "skill owns session discipline"
+else
+  fail "skill owns session discipline" "Expected one unique session name and explicit use on every command"
+fi
 assert_contains "skill owns snapshot-first interaction" "$(cat "$SINGLE_SKILL_FILE")" "snapshot -i -c"
-assert_contains "agent covers bug reports" "$(cat "$SINGLE_AGENT_FILE")" "**Bug report:**"
-assert_contains "agent covers regression testing" "$(cat "$SINGLE_AGENT_FILE")" "**Fix/test:**"
+assert_contains "agent covers bug reports" "$(cat "$SINGLE_AGENT_FILE")" "Report a defect -> give steps, expected and actual results, impact and observed evidence"
+assert_contains "agent covers regression testing" "$(cat "$SINGLE_AGENT_FILE")" "Fix or test -> reproduce before and after the fix on the same surface"
 
 section "Helpers (43)"
 
