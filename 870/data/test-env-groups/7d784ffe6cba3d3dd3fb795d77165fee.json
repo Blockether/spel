@@ -1,1 +1,0 @@
-{"id":"7d784ffe6cba3d3dd3fb795d77165fee","fullName":"com.blockether.spel.cli-test.CLI-owned flags never hide the command that follows them (issue #119).accepts the = spelling","name":"CLI-owned flags never hide the command that follows them (issue #119) > accepts the = spelling","status":"passed","testResultsByEnv":{"default":"4bfaf75a8c828df100904ba9248a9f3e"}}
