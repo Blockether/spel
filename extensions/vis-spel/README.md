@@ -4,7 +4,8 @@ Automate a browser from Vis. Reserve a session and use snapshots to inspect the 
 
 ## Install
 
-Requires Vis / `vis-agent` **0.8.0+**, Python 3.12+, Git and uv. Review the source before you use `--trust`.
+Requires Vis / `vis-agent` **0.8.0+** and Git. The Python implementation also
+requires Python 3.12+ and uv. Review the source before you use `--trust`.
 
 ```bash
 vis-agent extension install https://github.com/Blockether/spel --subdirectory extensions/vis-spel --version 0.2.1 --trust
@@ -14,6 +15,19 @@ vis-agent extension rollback Blockether/spel --subdirectory extensions/vis-spel 
 ```
 
 Reload Vis after you install, update, or roll back.
+
+## Runtimes
+
+With a Vis version that supports Babashka extensions, Vis uses the Spel
+implementation for the agent runtime you select. Set the runtime
+with `vis-agent set runtime python` or `vis-agent set runtime babashka`.
+The Babashka implementation does not require Vis Python. It requires the
+`sqlite3` command (3.38 or newer) on PATH. It does not download a SQLite pod.
+Both runtimes use the same verified native Spel binary and reservation database.
+
+In Babashka, use `(spel/help {:name "workflow"})` for the workflow guide.
+If a tool has optional arguments, pass its options map last. For example,
+`(spel/snapshot reservation-id {:frames true})` includes iframe content.
 
 ## Use in `py3`
 
@@ -93,4 +107,5 @@ See the [browser guide](docs/browser-workflows.md) for native versions, private 
 uv sync --locked --group dev
 uv run --group dev pytest
 uv run --group dev ruff check . && uv run --group dev ruff format --check .
+(cd babashka && bb test)
 ```
