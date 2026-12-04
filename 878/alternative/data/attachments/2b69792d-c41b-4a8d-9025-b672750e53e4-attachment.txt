@@ -1,2 +1,0 @@
-2026-12-01T23:13:35.099Z WARN  [spel] the tab spel was driving was closed outside the daemon — fell back to t11, a tab this session still drives
-2026-12-01T23:13:35.372Z WARN  [spel] the tab spel was driving (t12) was closed outside the daemon — fell back to t11, a tab this session still drives

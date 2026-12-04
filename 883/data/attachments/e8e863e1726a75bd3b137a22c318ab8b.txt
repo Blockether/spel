@@ -1,0 +1,6 @@
+No allure results found in /tmp/alternative-results-empty5695552627633865146/
+Generating an empty report placeholder.
+Blockether report generated: /tmp/alternative-output-empty3107880610916763845/index.html
+  0 tests: 0 passed, 0 failed, 0 broken, 0 skipped
+  Duration: 0.0s
+  Pass rate: 0%

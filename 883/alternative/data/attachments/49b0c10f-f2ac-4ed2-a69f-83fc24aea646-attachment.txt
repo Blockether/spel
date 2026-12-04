@@ -1,0 +1,7 @@
+Blockether report generated: /tmp/spel-139-7897748637106393619/report/index.html
+  1 tests: 0 passed, 1 failed, 0 broken, 0 skipped
+  Duration: 0.0s
+  Pass rate: 0%
+  Started: 1970-01-01 00:00:00
+Issue #139 report bytes: 606562
+Issue #139 navigation: {"name":"http://127.0.0.1:34743/index.html","entryType":"navigation","startTime":0,"duration":265,"navigationId":8697,"initiatorType":"navigation","deliveryType":"","nextHopProtocol":"http/1.1","renderBlockingStatus":"non-blocking","contentType":"","contentEncoding":"","workerStart":0,"workerRouterEvaluationStart":0,"workerCacheLookupStart":0,"workerMatchedSourceType":"","workerFinalSourceType":"","redirectStart":0,"redirectEnd":0,"fetchStart":0,"domainLookupStart":1.5,"domainLookupEnd":1.6999999999534339,"connectStart":1.6999999999534339,"secureConnectionStart":0,"connectEnd":1.7999999999883585,"requestStart":2,"responseStart":4.699999999953434,"firstInterimResponseStart":0,"finalResponseHeadersStart":4.699999999953434,"responseEnd":11.199999999953434,"transferSize":606862,"encodedBodySize":606562,"decodedBodySize":606562,"responseStatus":200,"serverTiming":[],"unloadEventStart":0,"unloadEventEnd":0,"domInteractive":257.19999999995343,"domContentLoadedEventStart":257.3999999999651,"domContentLoadedEventEnd":260.5,"domComplete":264.8999999999651,"loadEventStart":265,"loadEventEnd":265,"type":"navigate","redirectCount":0,"activationStart":0,"criticalCHRestart":0,"notRestoredReasons":null,"confidence":{"randomizedTriggerRate":0.4994798,"value":"high"}}

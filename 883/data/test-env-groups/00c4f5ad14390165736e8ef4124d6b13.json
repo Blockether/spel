@@ -1,0 +1,1 @@
+{"id":"00c4f5ad14390165736e8ef4124d6b13","fullName":"com.blockether.spel.ios-test.stop! releases only owned resources.releases the lock and never shuts down a user-booted simulator","name":"stop! releases only owned resources > releases the lock and never shuts down a user-booted simulator","status":"passed","testResultsByEnv":{"default":"053d08d3f5f91baa892db7b2011e975a"}}
