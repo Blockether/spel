@@ -1827,21 +1827,25 @@ _BINDINGS: list[tuple[str, str, bool, Literal["observation", "mutation"]]] = [
 ]
 
 
-def _declare(spel: Spel, *, prompt: str | None = None) -> vis.Extension:
+def _tool_activity(label: str, show_start: bool) -> vis.activity.Activity:
+    """Use the same renderer in the package and in the offline catalog."""
+    return vis.activity.Activity(
+        label=label, show_start=show_start, render=_presentation(label)
+    )
+
+
+def _declare(spel: Spel) -> vis.Extension:
     """Describe the same Spel tools for Vis and for offline discovery."""
     ext = vis.Extension(
         "vis-spel",
         description="Verified Spel installation and reserved browser automation sessions.",
         alias="spel",
-        prompt=prompt,
     )
     for method, label, show_start, tag in _BINDINGS:
         ext.method(
             getattr(Spel, method),
             tag=tag,
-            activity=vis.activity.Activity(
-                label=label, show_start=show_start, render=_presentation(label)
-            ),
+            activity=_tool_activity(label, show_start),
         )
     ext.expose(spel, name="spel")
     return ext

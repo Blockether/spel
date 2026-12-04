@@ -79,7 +79,7 @@ def test_workflow_help_is_available_before_installing_or_reserving(
 def test_catalog_help_and_registry_share_public_names_and_tags():
     spel = Spel()
     extension = _declare(spel)
-    (namespace,) = cast(list[dict[str, Any]], extension.to_declaration()["symbols"])
+    (namespace,) = cast(list[dict[str, Any]], extension._compile()._spec()["symbols"])
     public = [item for item in namespace["methods"] if not item["hidden"]]
     vis.testing.assert_catalog(
         vis.types.Catalog(extension),

@@ -5,7 +5,6 @@ Run with PYTHONPATH=src uv run --locked python tests/generate_contract.py.
 
 import json
 import re
-import runpy
 import tomllib
 from dataclasses import asdict
 from inspect import signature
@@ -13,7 +12,7 @@ from pathlib import Path
 
 from blockether import vis
 
-from vis_spel import _WORKFLOW_HELP, Spel
+from vis_spel import _BINDINGS, _WORKFLOW_HELP, Spel, _declare
 
 ROOT = Path(__file__).resolve().parents[1]
 SCALARS = {"bool": "boolean", "float": "number", "int": "integer", "str": "string"}
@@ -167,26 +166,16 @@ def babashka_workflow():
 
 
 def generate(root):
-    declaration = runpy.run_path(str(ROOT / "extension.py"))
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     spel = Spel()
-    prompt = declaration["PROMPT"]
+    activities = {name: (label, show_start) for name, label, show_start, _ in _BINDINGS}
     contract = {
         "name": project["project"]["name"],
         "version": project["project"]["version"],
-        "description": declaration["ext"].description,
+        "description": _declare(spel).description,
         "category": project["tool"]["vis"]["category"],
         "alias": "spel",
-        "prompts": {
-            "python": prompt,
-            "babashka": prompt.replace(
-                'spel.help("workflow")', '(spel/help {:name "workflow"})'
-            ).replace("one spel.reserve;", "one (spel/reserve {});"),
-        },
         "tools": [],
-        "implementations": {
-            "python": {"entry": "extension.py"},
-        },
     }
     # Store only supplementary SDK metadata, not copies of contract descriptions.
     types = []
@@ -223,11 +212,17 @@ def generate(root):
             elif tool_id == "snapshot" and param.name == "selector":
                 continue
             parameters.append(item)
+        label, show_start = activities[tool_id]
         contract["tools"].append(
             {
                 "id": tool_id,
                 "doc": tool.description,
                 "tag": tool.tag,
+                "activity": {
+                    "presenter": "generic",
+                    "label": label,
+                    "show_start": show_start,
+                },
                 "parameters": parameters,
                 "result": spec_schema() if tool_id == "spec" else schema(tool.returns),
             }

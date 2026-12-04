@@ -47,9 +47,9 @@ def test_contract_and_catalog_match_registration(tmp_path):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
     expected = generate(tmp_path)
     assert CONTRACT["contract_version"] == 2
-    assert CONTRACT["implementations"]["babashka"] == {
-        "entry": "babashka/extension.bb",
-        "ns": "vis-spel.extension",
+    assert CONTRACT["implementations"] == {
+        "babashka": "babashka/extension.bb#vis-spel.extension",
+        "python": "extension.py",
     }
     tools = {tool["id"]: tool for tool in CONTRACT["tools"]}
     expected_spec = next(
@@ -60,7 +60,6 @@ def test_contract_and_catalog_match_registration(tmp_path):
     assert tools["spec"]["result"] == expected_spec
     assert {
         **{k: CONTRACT[k] for k in expected},
-        "implementations": {"python": CONTRACT["implementations"]["python"]},
         "tools": [
             tool
             if tool["id"] == "spec"

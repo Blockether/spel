@@ -32,3 +32,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
+[tool.uv.sources]
+# Replace this pin with the released vis-agent version after the next Vis release.
+vis-agent = { git = "https://github.com/Blockether/vis.git", rev = "e36d79cc367e6a0e820160d8ee27b3016085bf66", subdirectory = "packages/vis-agent" }

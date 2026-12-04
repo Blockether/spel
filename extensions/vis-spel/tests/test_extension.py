@@ -1,13 +1,21 @@
-import importlib.util
+import json
 from collections.abc import Callable
 from pathlib import Path
+from runpy import run_path
 from typing import Any, cast
 
 import pytest
 from blockether import vis
-from blockether.vis._declare import discover
+from blockether.vis import _extension_bindings
 
-from vis_spel import BrowserProfile, BrowserResult, Installation, Reservation, Spel
+from vis_spel import (
+    BrowserProfile,
+    BrowserResult,
+    Installation,
+    Reservation,
+    Spel,
+    _declare,
+)
 from vis_spel.install import Release, ReleasePage
 
 
@@ -35,19 +43,37 @@ def _renderer(
 
 @pytest.fixture
 def extension():
-    spec = importlib.util.spec_from_file_location(
-        "spel_entry", Path(__file__).parents[1] / "extension.py"
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return discover(module)
+    return _declare(Spel())
+
+
+def test_package_binds_every_tool_and_maps_the_snapshot_alias(monkeypatch):
+    root = Path(__file__).parents[1]
+    declaration = json.loads((root / "vis-extension.json").read_text())
+    binding = _extension_bindings.PackageBindings(declaration)
+    token = _extension_bindings.current.set(binding)
+    try:
+        entry = run_path(str(root / "extension.py"))
+        assert entry["ext"].to_declaration() == declaration
+    finally:
+        _extension_bindings.current.reset(token)
+    seen = []
+
+    def snapshot(self, session, *, scope, **_):
+        seen.append((session, scope))
+        return BrowserResult(session, "snapshot", {})
+
+    monkeypatch.setattr(Spel, "snapshot", snapshot)
+    call = binding.callbacks["tool:snapshot"]
+    assert call("reserved", selector="@e1").action == "snapshot"
+    assert seen == [("reserved", "@e1")]
+    with pytest.raises(TypeError, match="alias"):
+        call("reserved", scope="@e1", selector="@e2")
 
 
 def test_registration_and_all_activity_states(extension):
     assert extension.name == "vis-spel"
     assert extension.alias == "spel"
-    (namespace,) = cast(list[dict[str, Any]], extension.to_declaration()["symbols"])
+    (namespace,) = cast(list[dict[str, Any]], extension._compile()._spec()["symbols"])
     assert namespace["name"] == "spel"
     assert len(namespace["methods"]) == 23
     for member in namespace["methods"]:
