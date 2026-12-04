@@ -11,11 +11,21 @@
     (sequential? value) (mapv wire value)
     :else value))
 
+(defn- declared-tools []
+  (load-file "extension.bb")
+  (let [contract (json/parse-string (slurp "../vis-extension.json" :encoding "UTF-8") true)
+        ns-name (symbol (get-in contract [:implementations :babashka :ns]))]
+    (into {}
+          (for [{:keys [id handler]} (:tools contract)
+                :let [id (str/replace id "_" "-")
+                      handler-var (ns-resolve ns-name (symbol (or handler id)))]]
+            [(keyword id) handler-var]))))
+
 (defn -main [home fixture-path]
   (let [{:keys [installed health prepare-profile reserve reservations share unshare
                 hand-over connect open snapshot command evaluate sci
                 batch screenshot cancel logs release spec help]}
-        (into {} (map (juxt :id :fn)) (get-in (load-file "extension.bb") [:vis/extension :tools]))
+        (declared-tools)
         {:strs [caller target version label profile native_response warnings script url endpoint steps]}
         (json/parse-string (slurp fixture-path))
         binary (str (fs/path home "fixture-spel"))

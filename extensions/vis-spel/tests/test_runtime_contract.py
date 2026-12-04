@@ -20,6 +20,24 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = json.loads((ROOT / "vis-extension.json").read_text())
 
 
+def package_result(result):
+    """Give the result validator the package definitions."""
+    return {**result, "$defs": CONTRACT["$defs"]}
+
+
+def expand_package_refs(schema):
+    """Compare only the result shape, not where a shared record is defined."""
+    if isinstance(schema, list):
+        return [expand_package_refs(value) for value in schema]
+    if isinstance(schema, dict):
+        reference = schema.get("$ref", "")
+        name = reference.removeprefix("#/$defs/")
+        if reference.startswith("#/$defs/") and name in CONTRACT["$defs"]:
+            return expand_package_refs(CONTRACT["$defs"][name])
+        return {key: expand_package_refs(value) for key, value in schema.items()}
+    return schema
+
+
 def test_contract_and_catalog_match_registration(tmp_path):
     paths = [
         "babashka/resources/vis_spel/catalog.json",
@@ -33,18 +51,27 @@ def test_contract_and_catalog_match_registration(tmp_path):
         "entry": "babashka/extension.bb",
         "ns": "vis-spel.extension",
     }
+    tools = {tool["id"]: tool for tool in CONTRACT["tools"]}
+    expected_spec = next(
+        tool["result"] for tool in expected["tools"] if tool["id"] == "spec"
+    )
+    spec_defs = expected_spec.pop("$defs")
+    assert {name: CONTRACT["$defs"][name] for name in spec_defs} == spec_defs
+    assert tools["spec"]["result"] == expected_spec
     assert {
         **{k: CONTRACT[k] for k in expected},
         "implementations": {"python": CONTRACT["implementations"]["python"]},
         "tools": [
-            {k: v for k, v in tool.items() if k != "handler"}
+            tool
+            if tool["id"] == "spec"
+            else {**tool, "result": expand_package_refs(tool["result"])}
             for tool in CONTRACT["tools"]
         ],
     } == expected
     for path in paths:
         assert (tmp_path / path).read_bytes() == (ROOT / path).read_bytes()
     for tool in CONTRACT["tools"]:
-        Draft202012Validator.check_schema(tool["result"])
+        Draft202012Validator.check_schema(package_result(tool["result"]))
 
 
 def test_contract_against_vis_schema():
@@ -102,7 +129,7 @@ def test_same_json_results_in_python_and_babashka(tmp_path, monkeypatch):
 
         raw = tuple(map(to_record, raw)) if isinstance(raw, tuple) else to_record(raw)
         value = json.loads(json.dumps(raw))
-        Draft202012Validator(schemas[tool]).validate(value)
+        Draft202012Validator(package_result(schemas[tool])).validate(value)
         results.append(normalize(value))
 
     def run(method, *args, **kwargs):
