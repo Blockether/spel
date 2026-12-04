@@ -19,7 +19,7 @@ Spel owns Clojure Playwright, SCI, and the daemon and CLI.
 - Bug report -> run its steps on the reported surface before edits. If it does not reproduce, narrow or refute the report; do not fix a different bug.
 - Native bug -> rebuild and drive the binary, or run `./test-cli.sh`. A JVM result does not verify native URL protocols, reflection, or resources.
 - Fix ready -> repeat the same steps on the same surface and report both results.
-- Nearby regression tests exist -> add a test with `;; Regression, issue #N: <what used to happen>` above `defdescribe`, `it`, or `deftest`.
+- Nearby regression tests exist -> add a test that names the issue.
 - New test -> test the owning surface: SCI/daemon in `cli_integration_test.clj`, parsing in `cli_test.clj`, native commands in `test-cli.sh`, or the matching `*_test.clj`. Assert browser and DOM state, not just no exceptions.
 - Edit agent templates -> use `resources/com/blockether/spel/templates/`, never generated `.opencode` files.
 - Push -> wait for green CI before you report completion.

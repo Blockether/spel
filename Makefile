@@ -1,5 +1,5 @@
 .PHONY: test test-cli test-cli-clj test-watch test-junit test-allure allure-serve allure \
-	clean jar install deploy lint repl format preview \
+	clean jar install deploy lint repl format preview check-regressions \
 	spel uberjar install-local gen-docs init-agents validate-safe-graal
 
 REPL_PORT ?= 7600
@@ -39,7 +39,10 @@ allure: test-allure allure-serve ## Tests → report → open in browser
 format: ## Auto-format all source files
 	clojure-lsp format
 
-lint: ## The two gates CI runs: clojure-lsp diagnostics (clj-kondo) + GraalVM native-image safety
+check-regressions: ## Check issue markers in tests
+	bash scripts/check-regressions.sh
+
+lint: check-regressions ## Check markers, Clojure diagnostics and native-image safety
 	clojure-lsp diagnostics --raw
 	@$(MAKE) --no-print-directory validate-safe-graal
 
