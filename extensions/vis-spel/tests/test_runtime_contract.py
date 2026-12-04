@@ -22,13 +22,25 @@ CONTRACT = json.loads((ROOT / "vis-extension.json").read_text())
 
 def test_contract_and_catalog_match_registration(tmp_path):
     paths = [
-        "vis-extension.json",
         "babashka/resources/vis_spel/catalog.json",
         "babashka/resources/vis_spel/workflow.md",
     ]
     for path in paths:
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-    generate(tmp_path)
+    expected = generate(tmp_path)
+    assert CONTRACT["contract_version"] == 2
+    assert CONTRACT["implementations"]["babashka"] == {
+        "entry": "babashka/extension.bb",
+        "ns": "vis-spel.extension",
+    }
+    assert {
+        **{k: CONTRACT[k] for k in expected},
+        "implementations": {"python": CONTRACT["implementations"]["python"]},
+        "tools": [
+            {k: v for k, v in tool.items() if k != "handler"}
+            for tool in CONTRACT["tools"]
+        ],
+    } == expected
     for path in paths:
         assert (tmp_path / path).read_bytes() == (ROOT / path).read_bytes()
     for tool in CONTRACT["tools"]:
@@ -84,7 +96,9 @@ def test_same_json_results_in_python_and_babashka(tmp_path, monkeypatch):
 
     def add(tool, raw, *, normalize=lambda row: row):
         def to_record(value):
-            return asdict(value) if is_dataclass(value) else value
+            if is_dataclass(value) and not isinstance(value, type):
+                return asdict(value)
+            return value
 
         raw = tuple(map(to_record, raw)) if isinstance(raw, tuple) else to_record(raw)
         value = json.loads(json.dumps(raw))
@@ -169,5 +183,6 @@ def test_same_json_results_in_python_and_babashka(tmp_path, monkeypatch):
     )
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout) == results
-    assert spel.installed().version == version
+    installed = spel.installed()
+    assert installed is not None and installed.version == version
     assert spel.reservations() == ()

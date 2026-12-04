@@ -1,4 +1,4 @@
-"""Export the contract and the offline SDK metadata from the Python declaration.
+"""Export offline SDK metadata and return the expected Python tool contract.
 
 Run with PYTHONPATH=src uv run --locked python tests/generate_contract.py.
 """
@@ -10,6 +10,8 @@ import tomllib
 from dataclasses import asdict
 from inspect import signature
 from pathlib import Path
+
+from blockether import vis
 
 from vis_spel import _WORKFLOW_HELP, Spel
 
@@ -170,7 +172,6 @@ def generate(root):
     spel = Spel()
     prompt = declaration["PROMPT"]
     contract = {
-        "contract_version": 1,
         "name": project["project"]["name"],
         "version": project["project"]["version"],
         "description": declaration["ext"].description,
@@ -185,7 +186,6 @@ def generate(root):
         "tools": [],
         "implementations": {
             "python": {"entry": "extension.py"},
-            "babashka": {"entry": "babashka/bb.edn", "ns": "vis-spel.core"},
         },
     }
     # Store only supplementary SDK metadata, not copies of contract descriptions.
@@ -203,7 +203,9 @@ def generate(root):
         return type_ids[value]
 
     catalog = {"tools": {}, "types": types}
-    for tool in spel.spec("spel").members:
+    namespace = spel.spec("spel")
+    assert isinstance(namespace, vis.types.NamespaceSpec)
+    for tool in namespace.members:
         tool_id = tool.name.removeprefix("spel.")
         params = signature(getattr(spel, tool_id)).parameters
         parameters = []
@@ -240,7 +242,6 @@ def generate(root):
         assert not entry["help_suffix"].startswith(tool.name)
         catalog["tools"][tool_id] = entry
     paths = {
-        "vis-extension.json": json.dumps(contract, indent=2, ensure_ascii=False) + "\n",
         "babashka/resources/vis_spel/catalog.json": json.dumps(
             catalog, separators=(",", ":"), ensure_ascii=False
         )
@@ -249,6 +250,7 @@ def generate(root):
     }
     for path, text in paths.items():
         (root / path).write_text(text, encoding="utf-8")
+    return contract
 
 
 if __name__ == "__main__":
