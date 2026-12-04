@@ -2807,7 +2807,7 @@ wheels = [
 [[package]]
 name = "vis-agent"
 version = "0.9.2"
-source = { git = "https://github.com/Blockether/vis.git?subdirectory=packages%2Fvis-agent&rev=e36d79cc367e6a0e820160d8ee27b3016085bf66#e36d79cc367e6a0e820160d8ee27b3016085bf66" }
+source = { git = "https://github.com/Blockether/vis.git?subdirectory=packages%2Fvis-agent&rev=e7ad56a1d4926476ae7ce4acfe70025c874927ca#e7ad56a1d4926476ae7ce4acfe70025c874927ca" }
 dependencies = [
     { name = "harbor" },
     { name = "httpx" },
@@ -2832,7 +2832,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "vis-agent", git = "https://github.com/Blockether/vis.git?subdirectory=packages%2Fvis-agent&rev=e36d79cc367e6a0e820160d8ee27b3016085bf66" }]
+requires-dist = [{ name = "vis-agent", git = "https://github.com/Blockether/vis.git?subdirectory=packages%2Fvis-agent&rev=e7ad56a1d4926476ae7ce4acfe70025c874927ca" }]
 
 [package.metadata.requires-dev]
 dev = [

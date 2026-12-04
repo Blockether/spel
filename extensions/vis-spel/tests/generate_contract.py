@@ -176,6 +176,7 @@ def generate(root):
         "category": project["tool"]["vis"]["category"],
         "alias": "spel",
         "tools": [],
+        "groups": [{"namespace": "spel", "methods": []}],
     }
     # Store only supplementary SDK metadata, not copies of contract descriptions.
     types = []
@@ -213,7 +214,7 @@ def generate(root):
                 continue
             parameters.append(item)
         label, show_start = activities[tool_id]
-        contract["tools"].append(
+        contract["groups"][0]["methods"].append(
             {
                 "id": tool_id,
                 "doc": tool.description,

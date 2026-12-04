@@ -51,25 +51,34 @@ def test_contract_and_catalog_match_registration(tmp_path):
         "babashka": "babashka/extension.bb#vis-spel.extension",
         "python": "extension.py",
     }
-    tools = {tool["id"]: tool for tool in CONTRACT["tools"]}
+    (group,) = CONTRACT["groups"]
+    methods = group["methods"]
+    tools = {tool["id"]: tool for tool in methods}
     expected_spec = next(
-        tool["result"] for tool in expected["tools"] if tool["id"] == "spec"
+        tool["result"]
+        for tool in expected["groups"][0]["methods"]
+        if tool["id"] == "spec"
     )
     spec_defs = expected_spec.pop("$defs")
     assert {name: CONTRACT["$defs"][name] for name in spec_defs} == spec_defs
     assert tools["spec"]["result"] == expected_spec
     assert {
         **{k: CONTRACT[k] for k in expected},
-        "tools": [
-            tool
-            if tool["id"] == "spec"
-            else {**tool, "result": expand_package_refs(tool["result"])}
-            for tool in CONTRACT["tools"]
+        "groups": [
+            {
+                **group,
+                "methods": [
+                    tool
+                    if tool["id"] == "spec"
+                    else {**tool, "result": expand_package_refs(tool["result"])}
+                    for tool in methods
+                ],
+            }
         ],
     } == expected
     for path in paths:
         assert (tmp_path / path).read_bytes() == (ROOT / path).read_bytes()
-    for tool in CONTRACT["tools"]:
+    for tool in methods:
         Draft202012Validator.check_schema(package_result(tool["result"]))
 
 
@@ -104,7 +113,7 @@ def test_same_json_results_in_python_and_babashka(tmp_path, monkeypatch):
     target = fixture["target"]
     spel = Spel(tmp_path)
     results = []
-    schemas = {tool["id"]: tool["result"] for tool in CONTRACT["tools"]}
+    schemas = {tool["id"]: tool["result"] for tool in CONTRACT["groups"][0]["methods"]}
 
     def cli(_, args, **opts):
         if args == ["version"]:

@@ -14,15 +14,13 @@ Auth/CAPTCHA/2FA -> human only; no bypass/leaks.
 """
 
 ext = vis.Extension()
-spel = Spel()
 
 
-@ext.callback("prompt")
-def _prompt(_env):
-    return PROMPT
+ext.prompt = PROMPT
 
 
 def _snapshot(
+    spel: Spel,
     session: str,
     *,
     scope: str | None = None,
@@ -30,12 +28,17 @@ def _snapshot(
     interactive: bool = True,
     frames: bool = False,
 ) -> BrowserResult:
-    # The package binding maps selector to scope before this function runs.
-    return spel.snapshot(
-        session, scope=scope, depth=depth, interactive=interactive, frames=frames
+    # The package binding maps selector to scope before this method runs.
+    return Spel.snapshot(
+        spel, session, scope=scope, depth=depth, interactive=interactive, frames=frames
     )
 
 
+# This entry exposes a package view, not the full Python Spel API.
+package_spel = type("PackageSpel", (Spel,), {"snapshot": _snapshot})()
 for _id, _label, _show_start, _tag in _BINDINGS:
-    _fn = _snapshot if _id == "snapshot" else getattr(spel, _id)
-    ext.tool(_fn, name=_id, activity=_tool_activity(_label, _show_start))
+    ext.method(
+        getattr(type(package_spel), _id), activity=_tool_activity(_label, _show_start)
+    )
+
+ext.expose(package_spel, name="spel")

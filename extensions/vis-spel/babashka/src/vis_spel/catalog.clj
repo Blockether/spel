@@ -11,7 +11,8 @@
   (delay
     (let [package (-> (io/resource "vis_spel/catalog.json") io/file .getParentFile .getParentFile .getParentFile .getParentFile)
           {:keys [tools types]} (json/parse-string (read-resource "catalog.json") true)
-          declarations (:tools (json/parse-string (slurp (io/file package "vis-extension.json") :encoding "UTF-8") true))]
+          declaration (json/parse-string (slurp (io/file package "vis-extension.json") :encoding "UTF-8") true)
+          declarations (some #(when (= "spel" (:namespace %)) (:methods %)) (:groups declaration))]
       (letfn [(type-spec [id]
                 (-> (nth types id)
                   (update :arguments #(mapv type-spec %))

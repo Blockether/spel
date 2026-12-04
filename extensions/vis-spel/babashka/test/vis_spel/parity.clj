@@ -16,9 +16,10 @@
         [entry ns-name] (str/split (get-in contract [:implementations :babashka]) #"#" 2)]
     (load-file (str "../" entry))
     (into {}
-          (for [{:keys [id]} (:tools contract)
+          (for [{:keys [namespace methods]} (:groups contract)
+                {:keys [id]} methods
                 :let [id (str/replace id "_" "-")
-                      handler-var (ns-resolve (symbol ns-name) (symbol id))]]
+                      handler-var (ns-resolve (symbol ns-name) (symbol (str namespace "--" id)))]]
             [(keyword id) handler-var]))))
 
 (defn -main [home fixture-path]

@@ -54,6 +54,9 @@ def test_package_binds_every_tool_and_maps_the_snapshot_alias(monkeypatch):
     try:
         entry = run_path(str(root / "extension.py"))
         assert entry["ext"].to_declaration() == declaration
+        (namespace,) = binding.tool_specs()
+        assert namespace["name"] == "spel"
+        assert len(namespace["methods"]) == 23
     finally:
         _extension_bindings.current.reset(token)
     seen = []
@@ -63,7 +66,7 @@ def test_package_binds_every_tool_and_maps_the_snapshot_alias(monkeypatch):
         return BrowserResult(session, "snapshot", {})
 
     monkeypatch.setattr(Spel, "snapshot", snapshot)
-    call = binding.callbacks["tool:snapshot"]
+    call = binding.callbacks["tool:spel.snapshot"]
     assert call("reserved", selector="@e1").action == "snapshot"
     assert seen == [("reserved", "@e1")]
     with pytest.raises(TypeError, match="alias"):
