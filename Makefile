@@ -40,6 +40,7 @@ format: ## Auto-format all source files
 	clojure-lsp format
 
 check-regressions: ## Check issue markers in tests
+	bash scripts/test-check-regressions.sh
 	bash scripts/check-regressions.sh
 
 lint: check-regressions ## Check markers, Clojure diagnostics and native-image safety

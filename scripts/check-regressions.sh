@@ -13,8 +13,8 @@ git ls-files -z -- 'test/*.clj' 'test/*.cljc' | xargs -0 awk '
     while (depth && indent <= start[depth]) depth--
     if (marked != "" && indent != marker_indent) marked = ""
   }
-  /^([[:space:]]*);; Regression[^,]*, issue #[0-9]+/ {
-    if (line !~ /^;; Regression, issue #[0-9]+: [^[:space:]]/) {
+  /^[[:space:]]*;; Regression[^,]*, issue([[:space:]#:]|$)/ {
+    if (line !~ /^;; Regression, issue ([[:alnum:]_.-]+\/[[:alnum:]_.-]+)?#[0-9]+: [^[:space:]]/) {
       printf "%s:%d: Use ;; Regression, issue #N: <what used to happen>\n", FILENAME, FNR
       failed = 1
     }
