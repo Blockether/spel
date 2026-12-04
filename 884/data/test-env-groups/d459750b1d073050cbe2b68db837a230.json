@@ -1,0 +1,1 @@
+{"id":"d459750b1d073050cbe2b68db837a230","fullName":"com.blockether.spel.ios-test.stop! releases only owned resources.lock files live in the tmpdir keyed by UDID","name":"stop! releases only owned resources > lock files live in the tmpdir keyed by UDID","status":"passed","testResultsByEnv":{"default":"e27e8c9a73ee6667d735b6bf1a3d2c2d"}}
