@@ -1,1 +1,0 @@
-2026-12-03T15:54:09.890Z WARN  [spel] cmd cdp_reconnect -> error in 0ms code=cdp_url_required error="No previous CDP connection found. Connect first: spel connect <url>"
