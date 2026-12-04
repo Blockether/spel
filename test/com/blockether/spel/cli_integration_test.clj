@@ -227,6 +227,7 @@
         (expect (string? (:snapshot r)))
         (expect (pos? (:refs_count r)))))
 
+    ;; Regression, issue #88: ARIA-disabled elements did not show as disabled.
     (it "snapshot shows [disabled] for aria-disabled elements (issue #88)"
       (nav! "/test-page")
       (let [r (cmd "snapshot" {})]
@@ -290,6 +291,7 @@
 ;; 5. Press / Key
 ;; =============================================================================
 
+;; Regression, issue #89: The CLI did not expose both forms of press.
 (defdescribe press-integration-test
   "Integration tests for press (issue #89)"
 
@@ -607,6 +609,7 @@
 ;; Scrollable Discovery + Scroll Position (issue #90)
 ;; =============================================================================
 
+;; Regression, issue #90: The CLI could not find scrollable elements.
 (defdescribe scrollable-integration-test
   "Integration tests for scrollable element discovery (issue #90)"
 
@@ -653,6 +656,7 @@
         (let [r (cmd "evaluate" {"script" (str "document.querySelector(\"" sel "\").scrollTop")})]
           (expect (= 200 (long (:result r)))))))))
 
+;; Regression, issue #90: The CLI did not expose scroll position.
 (defdescribe scroll-position-integration-test
   "Integration tests for scroll position (issue #90)"
 
@@ -857,9 +861,9 @@
       (let [r (cmd "set_offline" {"enabled" true})]
         (expect (true? (:offline r)))))
 
+    ;; Regression, issue #131: offline navigation reported that the page loaded.
     (it "disable offline"
-      ;; The previous case leaves the shared browser offline, and until issue #131
-      ;; a navigation that failed for it was reported as a page that loaded.
+      ;; The previous case leaves the shared browser offline.
       (cmd "set_offline" {"enabled" false})
       (nav! "/test-page")
       (cmd "set_offline" {"enabled" true})
@@ -2130,6 +2134,7 @@
 ;; 34. Dialog SCI functions (issue #85)
 ;; =============================================================================
 
+;; Regression, issue #85: SCI eval could not handle dialogs.
 (defdescribe dialog-sci-integration-test
   "Integration tests for dialog manipulation via SCI eval (issue #85)"
 
@@ -2546,6 +2551,7 @@
         (expect (str/includes? (:markdown result) "# Test Page"))
         (expect (str/includes? (:markdown result) "Submit"))))
 
+    ;; Regression, issue #86: Markdown failed after a redirect.
     (it "returns markdown after 301 redirect (issue #86)"
       (cmd "navigate" {"url" (str *test-server-url* "/redirect-page")})
       (let [result (cmd "markdownify" {})]
@@ -3012,6 +3018,7 @@
       (let [r (cmd "sci_eval" {"code" "(url-decode \"a%2Bb%3D1+%26x+y\")"})]
         (expect (= "\"a+b=1 &x y\"" (:result r)))))
 
+    ;; Regression, issue #84: SCI could not read cookie fields by keyword.
     (it "context-cookies returns maps with keyword access in SCI (issue #84)"
       (nav! "/test-page")
       (let [page-url (:url (cmd "url" {}))
@@ -3080,18 +3087,21 @@
         (expect (= "true" (:result inspect-r)))
         (expect (= "true" (:result over-r)))))
 
+    ;; Regression, issue #89: SCI did not expose a page-level key press.
     (it "press with single arg does page-level keyboard press (issue #89)"
       (nav! "/keyboard-page")
       (cmd "sci_eval" {"code" "(spel/press \"Escape\")"})
       (let [r (cmd "sci_eval" {"code" "(spel/evaluate \"document.getElementById('last-key').textContent\")"})]
         (expect (= "\"Escape\"" (:result r)))))
 
+    ;; Regression, issue #89: SCI did not expose keyboard press.
     (it "keyboard-press sends key to page (issue #89)"
       (nav! "/keyboard-page")
       (cmd "sci_eval" {"code" "(spel/keyboard-press \"Tab\")"})
       (let [r (cmd "sci_eval" {"code" "(spel/evaluate \"document.getElementById('last-key').textContent\")"})]
         (expect (= "\"Tab\"" (:result r)))))
 
+    ;; Regression, issue #89: SCI did not expose a targeted key press.
     (it "press two-arg form presses on specific element (issue #89)"
       (nav! "/keyboard-page")
       (cmd "sci_eval" {"code" "(spel/click \"#key-input\")"})
@@ -3099,6 +3109,7 @@
       (let [r (cmd "sci_eval" {"code" "(spel/input-value \"#key-input\")"})]
         (expect (= "\"a\"" (:result r)))))
 
+    ;; Regression, issue #90: SCI could not find scrollable elements and their refs.
     (it "scrollable finds scrollable elements with refs via SCI (issue #90)"
       (nav! "/scrollable-page")
       (let [r (cmd "sci_eval" {"code" "(let [els (spel/scrollable)] (mapv :id els))"})]
@@ -3108,6 +3119,7 @@
         (expect (clojure.string/includes? (:result r) "nested-inner"))
         (expect (not (clojure.string/includes? (:result r) "hidden-overflow")))))
 
+    ;; Regression, issue #90: SCI could not use refs for scrollable elements.
     (it "scrollable returns refs usable for scrolling via SCI (issue #90)"
       (nav! "/scrollable-page")
       (cmd "sci_eval" {"code" "
@@ -3119,24 +3131,28 @@
       (let [r (cmd "sci_eval" {"code" "(spel/evaluate \"document.getElementById('auto-scroll').scrollTop\")"})]
         (expect (= "200" (:result r)))))
 
+    ;; Regression, issue #90: SCI did not expose scroll position.
     (it "scroll-position returns current position via SCI (issue #90)"
       (nav! "/scrollable-page")
       (let [r (cmd "sci_eval" {"code" "(spel/scroll-position)"})]
         (expect (clojure.string/includes? (:result r) ":x 0"))
         (expect (clojure.string/includes? (:result r) ":y 0"))))
 
+    ;; Regression, issue #90: SCI did not expose smooth scroll to a position.
     (it "smooth-scroll-to scrolls and updates position via SCI (issue #90)"
       (nav! "/scrollable-page")
       (cmd "sci_eval" {"code" "(spel/smooth-scroll-to 600)"})
       (let [r (cmd "sci_eval" {"code" "(:y (spel/scroll-position))"})]
         (expect (= "600" (:result r)))))
 
+    ;; Regression, issue #90: SCI did not expose smooth scroll by a distance.
     (it "smooth-scroll-by scrolls relative via SCI (issue #90)"
       (nav! "/scrollable-page")
       (cmd "sci_eval" {"code" "(spel/smooth-scroll-by 300)"})
       (let [r (cmd "sci_eval" {"code" "(:y (spel/scroll-position))"})]
         (expect (= "300" (:result r)))))
 
+    ;; Regression, issue #96: SCI snapshots did not show scroll metrics.
     (it "snapshot with styles includes scroll metrics for overflow containers via SCI (issue #96)"
       (nav! "/scrollable-page")
       (let [r (cmd "sci_eval" {"code" "
@@ -3169,6 +3185,7 @@
       (let [r (cmd "sci_eval" {"code" "*command-line-args*"})]
         (expect (= "nil" (:result r)))))
 
+    ;; Regression, issue #110: SCI did not suggest the mutator name with `!`.
     (it "suggests the ! mutator when a mutator is called without the trailing bang (issue #110)"
       (let [r (cmd "sci_eval" {"code" "(spel/set-viewport-size 1280 720)"})]
         (expect (false? (:success r)))
@@ -4052,6 +4069,7 @@
 
   (describe "a fetch to a port nothing listens on"
 
+    ;; Regression, issue #150: `network requests` did not show the ref of a failed request.
     (it "lists it with the browser's own error text and a ref that resolves"
       (nav! "/test-page")
       (let [dead-port (with-open [s (java.net.ServerSocket. 0)] (.getLocalPort s))
@@ -4333,6 +4351,7 @@
       (let [r (cmd "snapshot" {})]
         (expect (every? (comp nil? :styles) (vals (:refs r))))))))
 
+;; Regression, issue #96: Styled snapshots did not show scroll metrics.
 (defdescribe snapshot-scroll-metrics-integration-test
   "Integration tests for scroll metrics in snapshot -S output (issue #96)"
 
@@ -4503,6 +4522,7 @@
   [^String s]
   (when s (str/replace s "\r\n" "\n")))
 
+;; Regression, issue #106: SCI could show an opaque function instead of the result.
 (defdescribe sci-eval-stdout-and-result-test
   "Pins the sci_eval response contract — stdout capture + result pr-str."
 

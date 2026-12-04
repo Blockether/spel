@@ -662,7 +662,7 @@
   (it "answers a blank script with a legal body"
     (expect (= "return undefined;" (sut/wrap-expression-script "   ")))))
 
-;; Regression, issue #120 (second round): the classification asked regexes of
+;; Regression, issue #120: (second round) the classification asked regexes of
 ;; the RAW script and called any trailing-semicolon script an expression, so
 ;; `a = 1; b = 2;` was sent as `return (a = 1; b = 2);` and the word `return`
 ;; inside a string counted as the script's own return.
@@ -680,7 +680,7 @@
     (expect (= "return ('for (;;) x');"
               (sut/wrap-expression-script "'for (;;) x'")))))
 
-;; Regression, issue #120 (third round): `return` was matched as raw TEXT with a
+;; Regression, issue #120: (third round) `return` was matched as raw TEXT with a
 ;; trailing space, so `return(x)` was wrapped into `return (return(x));`; a
 ;; `return` belonging to a NESTED function counted as the script's own, so
 ;; `const f = () => { return 1 }; f()` answered undefined; a regex literal was

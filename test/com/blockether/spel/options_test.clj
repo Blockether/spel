@@ -99,6 +99,7 @@
   [obj ^String field-name]
   (-> obj .getClass (.getField field-name) (.get obj)))
 
+;; Regression, issue #167: Context options ignored position and color scheme.
 (defdescribe context-emulation-options-test
   "Regression, issue #167: `->new-context-options` documented `:geolocation`
    and `:color-scheme` and set neither, so a context got no position and the

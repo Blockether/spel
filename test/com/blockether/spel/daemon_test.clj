@@ -1368,6 +1368,7 @@
       (expect (string? (:hint result)))
       (expect (str/includes? (:hint result) "retry")))))
 
+;; Regression, issue #109: The daemon used a dead or missing page handle.
 (defdescribe live-page-reconciliation-test
   "issue #109 — a dead or nil page handle is re-attached, never called into."
 
@@ -1906,6 +1907,7 @@
   (doseq [^java.nio.file.Path p [(sut/socket-path session) (sut/pid-file-path session)]]
     (try (Files/deleteIfExists p) (catch Exception _ nil))))
 
+;; Regression, issue #126: More than one daemon could serve the same session.
 (defdescribe session-ownership-test
   "One session name is served by one daemon (issue #126)"
 

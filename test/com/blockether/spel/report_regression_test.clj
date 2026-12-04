@@ -113,7 +113,7 @@
               (println "Issue #139 browser checks:" actual)
               (expect (= [0 "none" "none" 2 true true true true] actual)))))))))
 
-;; Regression coverage, issue #139: compact traces must retain exception data.
+;; Regression, issue #139: compact traces must retain exception data.
 (defdescribe trace-data-test
   (it "keeps exception data and cause details"
     (let [trace (#'reporter/stacktrace-str (ex-info "outer" {:id 42} (ex-info "inner" {:cause 7})))]

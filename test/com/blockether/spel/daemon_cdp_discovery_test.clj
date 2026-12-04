@@ -589,6 +589,7 @@
 ;; Native image — http URL protocol
 ;; =============================================================================
 
+;; Regression, issue #112: Native URL probes failed without HTTP protocol support.
 (defdescribe native-image-http-protocol-test
   "GraalVM enables no `http`/`https` URL protocol by default. Without it every
    /json/version probe throws MalformedURLException, so `connect http://host:port`

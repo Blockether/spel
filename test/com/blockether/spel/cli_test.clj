@@ -3451,7 +3451,7 @@
                       (#'com.blockether.spel.native/parse-global-flags
                        ["--content-boundaries" "init-agents"])))))))
 
-;; Regression, issue #119 (second round): the first fix copied cli.clj's flag
+;; Regression, issue #119: (second round) the first fix copied cli.clj's flag
 ;; NAMES into native.clj. That second registry drifted when a flag was added.
 ;; Generic leading flags now need no native copy; command boundaries come from
 ;; the vocabularies owned by their native and CLI dispatchers.
@@ -3482,7 +3482,7 @@
       (expect (= ["report" "--results-dir" "out"] (vec (:command-args g))))
       (expect (nil? (:cli-flags g))))))
 
-;; Regression, issue #119 (third round; vis session f904a444): a boolean CLI
+;; Regression, issue #119: (third round; vis session f904a444) a boolean CLI
 ;; global consumed a following zero-argument CLI command as its value. Commands
 ;; whose remaining arguments were all flags disappeared too, so native dispatch
 ;; printed top-level help with exit 0 instead of executing the request.

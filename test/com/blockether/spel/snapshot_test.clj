@@ -1476,7 +1476,7 @@
       "const b=document.createElement('button');b.textContent='DEEPBOTTOM';"
       "n.appendChild(b);return document.querySelectorAll('div').length;})()")))
 
-;; Regression, issue #118 (follow-up to #115): after the depth budget landed, a
+;; Regression, issue #118: after the depth budget from issue #115, a
 ;; hundred levels deep still could not be snapshotted at all — the capture result
 ;; was handed back to Playwright as a nested object and its serializer refused it
 ;; with "Cannot serialize result: object reference chain is too long", so the
