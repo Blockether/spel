@@ -1,1 +1,0 @@
-2026-12-01T17:58:07.172Z WARN  [spel] event handler for route **/* threw: clojure.lang.ExceptionInfo: handler blew up at com.blockether.spel.page_test$route_handler_safety_test_187671__187672$fn__187675$fn__187783$it__5662__auto____187793$fn__187794$fn__187795$fn__187796.invoke(page_test.clj:544)
