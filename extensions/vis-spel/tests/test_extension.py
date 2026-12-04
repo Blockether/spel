@@ -59,6 +59,7 @@ def test_package_binds_every_tool_and_maps_the_snapshot_alias(monkeypatch):
         assert len(namespace["methods"]) == 23
     finally:
         _extension_bindings.current.reset(token)
+    assert binding.callbacks["tool:spel.spec"]("spel.snapshot").name == "spel.snapshot"
     seen = []
 
     def snapshot(self, session, *, scope, **_):

@@ -19,7 +19,7 @@ ext = vis.Extension()
 ext.prompt = PROMPT
 
 
-def _snapshot(
+def snapshot(
     spel: Spel,
     session: str,
     *,
@@ -28,6 +28,7 @@ def _snapshot(
     interactive: bool = True,
     frames: bool = False,
 ) -> BrowserResult:
+    """Read a compact snapshot with refs and element geometry."""
     # The package binding maps selector to scope before this method runs.
     return Spel.snapshot(
         spel, session, scope=scope, depth=depth, interactive=interactive, frames=frames
@@ -35,7 +36,7 @@ def _snapshot(
 
 
 # This entry exposes a package view, not the full Python Spel API.
-package_spel = type("PackageSpel", (Spel,), {"snapshot": _snapshot})()
+package_spel = type("PackageSpel", (Spel,), {"snapshot": snapshot})()
 for _id, _label, _show_start, _tag in _BINDINGS:
     ext.method(
         getattr(type(package_spel), _id), activity=_tool_activity(_label, _show_start)
