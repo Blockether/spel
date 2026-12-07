@@ -8,9 +8,9 @@ Requires Vis / `vis-agent` **0.8.0+** and Git. The Python implementation also
 requires Python 3.12+ and uv. Review the source before you use `--trust`.
 
 ```bash
-vis-agent extension install https://github.com/Blockether/spel --subdirectory extensions/vis-spel --version 0.2.1 --trust
+vis-agent extension install https://github.com/Blockether/spel --subdirectory extensions/vis-spel --version 0.3.0 --trust
 vis-agent extension versions Blockether/spel --subdirectory extensions/vis-spel
-vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.2.1 --trust
+vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.3.0 --trust
 vis-agent extension rollback Blockether/spel --subdirectory extensions/vis-spel --version 0.1.1 --trust
 ```
 

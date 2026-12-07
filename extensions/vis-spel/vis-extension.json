@@ -1,7 +1,7 @@
 {
   "contract_version": 2,
   "name": "vis-spel",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Verified Spel installation and reserved browser automation sessions.",
   "category": "tools",
   "alias": "spel",

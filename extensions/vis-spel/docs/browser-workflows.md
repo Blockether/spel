@@ -18,7 +18,7 @@ Use the repository and project folder to manage installed versions:
 
 ```bash
 vis-agent extension versions Blockether/spel --subdirectory extensions/vis-spel
-vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.2.1 --trust
+vis-agent extension update Blockether/spel --subdirectory extensions/vis-spel --version 0.3.0 --trust
 # To roll back: vis-agent extension rollback Blockether/spel --subdirectory extensions/vis-spel --version 0.1.1 --trust
 ```
 
