@@ -601,7 +601,23 @@
         (expect (false? (:success resp)))
         (expect (str/includes? (:error resp) "unexpected browser error"))
         (expect (string? (:hint resp)))
-        (expect (= "unknown_error" (:error_code resp))))))
+        (expect (= "unknown_error" (:error_code resp)))))
+
+    ;; A bad pattern in passed code is the caller's mistake, not the page's.
+    (it "blames passed code, not the page, for a SyntaxError"
+      (let [resp (#'sut/error-response
+                   "SyntaxError: Invalid regular expression: /404|draw\\\\(/i: Unterminated group")]
+        (expect (= "js_error" (:error_code resp)))
+        (expect (str/includes? (:hint resp) "you passed does not parse"))
+        (expect (str/includes? (:hint resp) "new RegExp"))
+        (expect (not (str/includes? (:hint resp) "page's own")))))
+
+    (it "blames passed code, not the page, for a TypeError"
+      (let [resp (#'sut/error-response
+                   "TypeError: Cannot read properties of null (reading 'textContent')")]
+        (expect (= "js_error" (:error_code resp)))
+        (expect (str/includes? (:hint resp) "you passed threw"))
+        (expect (not (str/includes? (:hint resp) "page's own"))))))
 
   (describe "find_free_port action"
     (it "returns valid port"

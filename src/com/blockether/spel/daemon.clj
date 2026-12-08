@@ -4161,8 +4161,15 @@
     {:hint "The operation timed out. Verify selector/page state. For a slow page, use `open <url> --load-timeout <ms>`; --timeout changes every later command of the session."
      :error_code :timeout}
 
-    (re-find #"\b(ReferenceError|TypeError|SyntaxError|RangeError)\b" msg)
-    {:hint "The page's own JavaScript threw. `at <expression>:line:col` points inside the code you passed — try it in the browser console, and guard optional elements with `?.` (e.g. `document.querySelector('#x')?.textContent`)."
+    ;; Code that does not parse is a mistake in what the caller sent, most
+    ;; often escaping: a pattern pasted into a regex literal, or a string
+    ;; quoted twice. The page has no part in it.
+    (re-find #"\bSyntaxError\b" msg)
+    {:hint "The JavaScript you passed does not parse: the code itself, or a pattern in it (a /regex/ literal, `new RegExp`, `JSON.parse`). Check the escaping. Pass data as JSON, not pasted into code: `new RegExp(<json string>, 'i')` needs one escape, in the regex only."
+     :error_code :js_error}
+
+    (re-find #"\b(ReferenceError|TypeError|RangeError)\b" msg)
+    {:hint "The JavaScript you passed threw. `at <expression>:line:col` points inside that code — try it in the browser console, and guard optional elements with `?.` (e.g. `document.querySelector('#x')?.textContent`)."
      :error_code :js_error}
 
     (str/includes? msg "Ref ")
