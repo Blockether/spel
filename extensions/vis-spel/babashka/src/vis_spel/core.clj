@@ -183,8 +183,24 @@
       (validate-argv (rest args))
       (native/run-command! session (cond-> args frames (conj "--all")) {}))))
 
-(defn evaluate [session javascript opts]
-  (native/run-command! session ["eval-js" "--stdin"] (assoc opts :stdin javascript)))
+(defn- json-value? [x]
+  (cond (map? x) (and (every? #(or (string? %) (keyword? %)) (keys x)) (every? json-value? (vals x)))
+    (sequential? x) (every? json-value? x)
+    (double? x) (not (or (Double/isNaN x) (Double/isInfinite x)))
+    (number? x) true
+    :else (or (nil? x) (string? x) (boolean? x))))
+
+(defn- call-with
+  "Returns code that calls the function `javascript` with JSON `args`."
+  [javascript args]
+  (when-not (and (sequential? args) (every? json-value? args))
+    (fail "args must be a list of JSON values"))
+  ;; The newline ends a trailing // comment; line numbers stay the same.
+  (str "(" javascript "\n)(..." (json/generate-string (vec args)) ")"))
+
+(defn evaluate [session javascript {:keys [args] :as opts}]
+  (native/run-command! session ["eval-js" "--stdin"]
+    (-> opts (dissoc :args) (assoc :stdin (cond-> javascript (some? args) (call-with args))))))
 
 (defn sci [session code opts]
   (native/run-command! session ["eval-sci" "--stdin"] (assoc opts :stdin code)))

@@ -156,7 +156,7 @@
             }
           },
           {
-            "doc": "Run any JavaScript on the reserved page, passed unchanged through stdin.\n\nMay modify the page or make network requests with its permissions. Requires\nauthorization for those effects. Returns native JSON data (usually result). The\ndefault timeout is 60 seconds. A timeout does not authorize replaying mutations.\nNever use this to evade authentication or browser security boundaries.",
+            "doc": "Run any JavaScript on the reserved page, sent through stdin.\n\nWith `args`, `javascript` is a function, called with those JSON values. Pass\ndata such as a search pattern this way, not pasted into code; then it needs\nno JavaScript escaping:\n`evaluate(id, \"(p) => new RegExp(p, 'i').test(document.title)\", args=[pattern])`.\n\nMay modify the page or make network requests with its permissions. Requires\nauthorization for those effects. Returns native JSON data (usually result). The\ndefault timeout is 60 seconds. A timeout does not authorize replaying mutations.\nNever use this to evade authentication or browser security boundaries.",
             "id": "evaluate",
             "parameters": [
               {
@@ -168,6 +168,15 @@
                 "name": "javascript",
                 "required": true,
                 "type": "string"
+              },
+              {
+                "default": null,
+                "name": "args",
+                "required": false,
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               {
                 "default": 60,

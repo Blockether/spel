@@ -127,6 +127,13 @@ def test_native_browser_workflow(tmp_path, monkeypatch, with_node_options):
             "quoted": "--session=default",
             "nil": None,
         }
+        # The pattern reaches the page as JSON, so its escape is the regex one only.
+        found = client.evaluate(
+            lease.id,
+            "(p, flags) => new RegExp(p, flags).test(document.title + ' draw(')",
+            args=["extension draw\\($", "i"],
+        )
+        assert found.data["result"] is True
         assert client.sci(lease.id, "(+ 20 22)").data["result"] in (42, "42")
         # Native annotation is full-page; unannotated captures can be viewport-only.
         client.command(lease.id, ["set", "viewport", "800", "600"])

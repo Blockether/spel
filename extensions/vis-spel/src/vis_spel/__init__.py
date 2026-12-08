@@ -213,6 +213,20 @@ def _caller() -> str | None:
         return None
 
 
+def _call_with(javascript: str, args: list[Any]) -> str:
+    """Return code that calls the function `javascript` with JSON `args`."""
+    if not isinstance(args, (list, tuple)):
+        raise TypeError("args must be a list of JSON values")
+    try:
+        values = json.dumps(
+            list(args), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        )
+    except (TypeError, ValueError) as error:
+        raise TypeError(f"args must be JSON values: {error}") from None
+    # The newline ends a trailing // comment; line numbers stay the same.
+    return f"({javascript}\n)(...{values})"
+
+
 def _session_id(to: str) -> str:
     """Return the bare id of a Vis session id or a vis_session_id#<uuid> marker."""
     match = _VIS_SESSION.fullmatch(to) if isinstance(to, str) else None
@@ -362,6 +376,8 @@ set `headed=True, channel="chrome"`. This option passes the most checks.
 Open the URL and take a snapshot before you click. Act on the refs from that
 snapshot. Take a new snapshot after navigation or a change to the page layout.
 `spel.command` takes an argv list. Use the stdin tools for JavaScript and SCI.
+Give `evaluate` data such as a search pattern in `args`, not pasted into the code:
+the code is then a function, and the data needs no JavaScript escaping.
 See `spel.help("spel.command")` for syntax and examples, such as
 `["set", "viewport", "361", "800"]`. `--help` is not a browser action.
 
@@ -1516,15 +1532,27 @@ class Spel:
             )
 
     def evaluate(
-        self, session: str, javascript: str, *, timeout: float = 60
+        self,
+        session: str,
+        javascript: str,
+        *,
+        args: list[Any] | None = None,
+        timeout: float = 60,
     ) -> BrowserResult:
-        """Run any JavaScript on the reserved page, passed unchanged through stdin.
+        """Run any JavaScript on the reserved page, sent through stdin.
+
+        With `args`, `javascript` is a function, called with those JSON values. Pass
+        data such as a search pattern this way, not pasted into code; then it needs
+        no JavaScript escaping:
+        `evaluate(id, "(p) => new RegExp(p, 'i').test(document.title)", args=[pattern])`.
 
         May modify the page or make network requests with its permissions. Requires
         authorization for those effects. Returns native JSON data (usually result). The
         default timeout is 60 seconds. A timeout does not authorize replaying mutations.
         Never use this to evade authentication or browser security boundaries.
         """
+        if args is not None:
+            javascript = _call_with(javascript, args)
         return self._run(
             session, ["eval-js", "--stdin"], stdin=javascript, timeout=timeout
         )

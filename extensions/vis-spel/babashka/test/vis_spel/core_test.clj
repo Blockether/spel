@@ -147,6 +147,15 @@
     (is (= "eval-js" (:action (spel/evaluate id "a\nb" {}))))
     (is (= "a\nb" (get-in @*calls* [(dec (count @*calls*)) 2 :stdin])))
     (is (thrown-with-msg? Exception #"timeout" (spel/evaluate id "x" {:timeout 0})))
+    ;; Same code text as the Python runtime: data reaches the function as JSON.
+    (spel/evaluate id "(p, n) => n // count" {:args ["draw\\(|ż" {"n" 1}]})
+    (is (= "((p, n) => n // count\n)(...[\"draw\\\\(|ż\",{\"n\":1}])"
+           (get-in @*calls* [(dec (count @*calls*)) 2 :stdin])))
+    (is (not (contains? (get-in @*calls* [(dec (count @*calls*)) 2]) :args)))
+    (let [n (count @*calls*)]
+      (is (thrown-with-msg? Exception #"args must be" (spel/evaluate id "(p) => p" {:args "draw"})))
+      (is (thrown-with-msg? Exception #"args must be" (spel/evaluate id "(p) => p" {:args [##NaN]})))
+      (is (= n (count @*calls*))))
     (is (= "eval-sci" (:action (spel/sci id "(+ 1 2)" {}))))
     (is (thrown-with-msg? Exception #"timeout" (spel/sci id "x" {:timeout 901})))
     (let [path (str (fs/path state/*home* "screen.png"))]

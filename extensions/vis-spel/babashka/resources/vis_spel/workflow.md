@@ -38,6 +38,8 @@ set `:headed true` and `:channel "chrome"`. This option passes the most checks.
 Open the URL and take a snapshot before you click. Act on the refs from that
 snapshot. Take a new snapshot after navigation or a change to the page layout.
 `spel/command` takes an argv list. Use the stdin tools for JavaScript and SCI.
+Give `evaluate` data such as a search pattern in `args`, not pasted into the code:
+the code is then a function, and the data needs no JavaScript escaping.
 See `(spel/help {:name "spel.command"})` for syntax and examples, such as
 `["set", "viewport", "361", "800"]`. `--help` is not a browser action.
 

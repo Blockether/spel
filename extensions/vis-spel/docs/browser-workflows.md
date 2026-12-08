@@ -162,7 +162,7 @@ Only release your own reservation. Errors are not retried: after a timeout, insp
 | `prepare_profile`, `reserve`, `release` | Prepare a private profile, reserve a session and close it gracefully |
 | `reservations`, `hand_over`, `share`, `unshare` | Find your own reservation ids, see who holds a label or profile, hand a session over or share it |
 | `open`, `snapshot`, `command` | Navigate, inspect and run session-scoped CLI actions |
-| `evaluate`, `sci` | Run page JavaScript or Spel Clojure via stdin |
+| `evaluate`, `sci` | Run page JavaScript or Spel Clojure via stdin; `evaluate` passes `args` to a function as JSON |
 | `screenshot` | Save a PNG; annotated captures include a reference legend |
 | `connect` | Connect a fresh Chromium reservation to an authorized CDP endpoint |
 | `health`, `logs`, `cancel` | Inspect Spel or a session, or cancel one command ID |

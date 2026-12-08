@@ -492,6 +492,26 @@ def test_argv_and_stdin_preserve_javascript(client):
     assert calls[-1][1][-2:] == ["eval-sci", "--stdin"]
 
 
+# A pattern pasted into a /regex/ literal was escaped twice and did not parse.
+# With args, data reaches the function as JSON and needs no JavaScript escaping.
+def test_evaluate_passes_args_as_json(client):
+    spel, calls = client
+    lease = spel.reserve()
+    pattern = "draw\\(|ż"
+    spel.evaluate(lease.id, "(p, n) => n // count", args=[pattern, {"n": 1}])
+    assert calls[-1][1][-2:] == ["eval-js", "--stdin"]
+    assert (
+        calls[-1][2]["stdin"] == '((p, n) => n // count\n)(...["draw\\\\(|ż",{"n":1}])'
+    )
+    spel.evaluate(lease.id, "document.title")
+    assert calls[-1][2]["stdin"] == "document.title"
+    count = len(calls)
+    for bad in ("draw", [object()], [float("nan")]):
+        with pytest.raises(TypeError, match="args must be"):
+            spel.evaluate(lease.id, "(p) => p", args=bad)
+    assert len(calls) == count
+
+
 @pytest.mark.parametrize(
     "arguments",
     [
