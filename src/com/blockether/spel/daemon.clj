@@ -1658,11 +1658,8 @@
 ;; tool: most observed shutdowns fired mid-workflow, and each one costs a cold
 ;; browser relaunch plus the page, refs and console state of the session.
 ;; Set SPEL_SESSION_IDLE_TIMEOUT env var (milliseconds) to override; 0 disables.
-(defonce ^:private !session-idle-timeout-ms
-  (atom (let [env-val (System/getenv "SPEL_SESSION_IDLE_TIMEOUT")]
-          (if (str/blank? env-val)
-            1800000
-            (Long/parseLong env-val)))))
+(def ^:private default-session-idle-timeout-ms 1800000)
+(defonce ^:private !session-idle-timeout-ms (atom default-session-idle-timeout-ms))
 (defonce ^:private ^ScheduledExecutorService !session-idle-scheduler
   (Executors/newSingleThreadScheduledExecutor
     (reify java.util.concurrent.ThreadFactory
@@ -8092,6 +8089,10 @@
         ;; The daemon's clock starts HERE, in the process that serves the
         ;; session, so uptime is this daemon's age and not the native image's.
         (reset! !daemon-started-at (System/currentTimeMillis))
+        ;; Native builds initialize namespace vars while building the image.
+        (let [value (System/getenv "SPEL_SESSION_IDLE_TIMEOUT")]
+          (reset! !session-idle-timeout-ms
+            (if (str/blank? value) default-session-idle-timeout-ms (Long/parseLong value))))
         ;; Store session config + initial launch flags (browser type from CLI args)
         (swap! !state assoc :headless headless :session session :undetected undetected)
         (when browser

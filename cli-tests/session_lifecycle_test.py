@@ -89,6 +89,15 @@ class SessionLifecycleTest(unittest.TestCase):
         self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
         return json.loads(result.stdout)
 
+    def test_native_daemon_reads_session_idle_timeout_at_startup(self):
+        for value in ("60000", "0"):
+            with self.subTest(value=value):
+                self.env["SPEL_SESSION_IDLE_TIMEOUT"] = value
+                result = self.run_cli("eval-sci", "(spel/session-idle-timeout)")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), value)
+                self.assertEqual(self.run_cli("close").returncode, 0)
+
     def seed(self):
         return (
             "window.continuity='retained'; "
@@ -169,7 +178,7 @@ class SessionLifecycleTest(unittest.TestCase):
             try:
                 self.pty_chain(["--browser", "chromium", "--profile", profile])
             finally:
-                self.command("close")
+                self.assertEqual(self.run_cli("close").returncode, 0)
 
     def test_pipe_commands_retain_state(self):
         self.command("open", self.url)
