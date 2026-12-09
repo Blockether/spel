@@ -26,6 +26,7 @@
   (swap! *calls* conj [binary args opts])
   (let [action (some #{"version" "health" "batch"} args)]
     (cond
+      (some #{"--dry-run"} args) [0 (str "  Install location: " (fs/path state/*home* "chromium_headless_shell-1248")) ""]
       (= action "version") [0 "spel 0.9.58\n" ""]
       (= action "health") [1 "{\"status\":\"stopped\"}" "warning"]
       @*native-error* [1 "{\"error\":\"Fixture failure\",\"error_code\":\"FIXTURE\"}" ""]
@@ -51,8 +52,23 @@
 (defn- seed! []
   (let [binary (str (fs/path state/*home* "fixture-spel"))]
     (spit binary "test executable")
+    (let [dir (fs/create-dirs (fs/path state/*home* "chromium_headless_shell-1248" "fixture"))
+          shell (fs/file dir "headless_shell")]
+      (spit shell "")
+      (.setExecutable shell true))
     (state/query (sql "INSERT INTO installation VALUES(1,'0.9.58',%s,1);" binary))
     binary))
+
+(deftest missing-browser-keeps-the-reservation-releasable
+  (seed!)
+  (fs/move (fs/path state/*home* "chromium_headless_shell-1248")
+    (fs/path state/*home* "chromium_headless_shell-1255"))
+  (is (false? (:browsers-installed (spel/installed))))
+  (let [{:keys [id]} (spel/reserve {})]
+    (is (thrown-with-msg? Exception #"Chromium.*missing" (spel/open id "about:blank" {})))
+    (is (false? (:started (first (spel/reservations {})))))
+    (spel/release id)
+    (is (empty? (spel/reservations {})))))
 
 (deftest discovery
   (is (= 23 (count (:members (first (spel/spec {}))))))

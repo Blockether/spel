@@ -69,7 +69,7 @@
     (when channel
       (when-not chromium? (fail "A browser channel requires Chromium. Use :browser \"chromium\" or omit :channel."))
       (when-not (some #{channel} channels) (fail (str "channel must be one of " (str/join ", " channels)))))
-    (let [{:keys [executable version]} (or (installed) (fail "Spel is not installed. Call (spel/install {}) explicitly first."))]
+    (let [{:keys [executable version]} (or (installer/installation false) (fail "Spel is not installed. Call (spel/install {}) explicitly first."))]
       (doseq [[use? minimum description] [[path [0 9 40] "Managed profiles"]
                                           [(= "lightpanda" browser) [0 9 41] "Lightpanda"]
                                           [undetected [0 9 47] "Undetected mode"]]]
@@ -133,9 +133,12 @@
 (defn open [session url {:keys [timeout] :or {timeout 60}}]
   (check-url url)
   (when-not (and (number? timeout) (<= 0.001 timeout 895)) (fail "timeout must be in [0.001, 895] seconds"))
-  (let [{:keys [version]} (state/reservation session)
+  (let [{:keys [version browser executable started cdp channel headed profile undetected]} (state/reservation session)
         args (cond-> ["open" url] (native/version-at-least? version [0 9 58])
                (into ["--load-timeout" (str (long (* timeout 1000)))]))]
+    (when (and (= browser "chromium") (not-any? state/flag? [started headed undetected])
+            (not (or cdp channel profile)) (not (installer/chromium-installed? executable)))
+      (fail (str "Headless Chromium for Spel " version " is missing. Run the pinned executable with install chromium.")))
     (native/run-command! session args {:timeout (+ timeout 5)})))
 
 (def ^:private protected

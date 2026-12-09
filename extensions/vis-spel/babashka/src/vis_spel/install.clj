@@ -117,7 +117,21 @@
                         "version=excluded.version, executable=excluded.executable, browsers=excluded.browsers;") version binary browsers))
     {:version version :executable binary :browsers-installed browsers}))
 
-(defn installed []
+(defn chromium-installed? [binary]
+  (let [[code out] (native/execute binary ["install" "--dry-run" "--only-shell" "chromium"] {})]
+    (boolean
+      (and (zero? code)
+        (some (fn [[_ location]]
+                (let [root (fs/path (str/trim location))]
+                  (and (str/starts-with? (fs/file-name root) "chromium_headless_shell-")
+                    (some #(and (fs/regular-file? %) (fs/executable? %))
+                      (mapcat #(fs/glob root (str "*/" %))
+                        ["headless_shell" "headless_shell.exe" "chrome-headless-shell" "chrome-headless-shell.exe"])))))
+          (re-seq #"(?m)^\s*Install location:[ \t]*(.+)$" out))))))
+
+(defn installation [check-cache?]
   (when-let [{:keys [version executable browsers]} (first (state/query "SELECT * FROM installation WHERE singleton=1;"))]
     (when (fs/regular-file? executable)
-      {:version version :executable executable :browsers-installed (state/flag? browsers)})))
+      {:version version :executable executable :browsers-installed (and (state/flag? browsers) (or (not check-cache?) (chromium-installed? executable)))})))
+
+(defn installed [] (installation true))

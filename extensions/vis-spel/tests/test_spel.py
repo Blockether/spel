@@ -27,6 +27,7 @@ def client(tmp_path, monkeypatch):
         return 0, json.dumps({"result": {"ok": True}}), ""
 
     monkeypatch.setattr(vis_spel, "_execute", execute)
+    monkeypatch.setattr(vis_spel, "_chromium_installed", lambda binary: True)
     return spel, calls
 
 
@@ -1091,7 +1092,7 @@ def test_command_error_without_json_reports_exit_and_stderr_tail(
     assert "exit 17" in message
     assert "last warning" in message
     assert "first warning" not in message
-    assert error.value.code is None and error.value.hint is None
+    assert error.value.code == "spel-error" and error.value.hint is None
 
 
 def test_install_runs_verified_binary_before_recording(client, monkeypatch):
@@ -1242,3 +1243,38 @@ def test_a_spel_daemon_stops_after_15_idle_minutes(monkeypatch):
         ["-c", "import os; print(os.environ['SPEL_SESSION_IDLE_TIMEOUT'])"],
     )
     assert (code, output.strip()) == (0, "900000")
+
+
+def test_missing_pinned_chromium(tmp_path, monkeypatch):
+    expected = tmp_path / "chromium_headless_shell-1248"
+    newer = tmp_path / "chromium_headless_shell-1255"
+
+    def install_shell(root):
+        shell = root / "chrome-headless-shell-mac-arm64" / "chrome-headless-shell"
+        shell.parent.mkdir(parents=True)
+        shell.touch(mode=0o755)
+
+    install_shell(newer)
+
+    def dry_run(binary, args):
+        assert args == ["install", "--dry-run", "--only-shell", "chromium"]
+        return 0, f"  Install location:   {expected}\n", ""
+
+    monkeypatch.setattr(vis_spel, "_execute", dry_run)
+    assert not vis_spel._chromium_installed("spel")
+    install_shell(expected)
+    assert vis_spel._chromium_installed("spel")
+
+
+def test_missing_browser_leaves_reservation_releasable(client, monkeypatch):
+    spel, calls = client
+    monkeypatch.setattr(vis_spel, "_chromium_installed", lambda binary: False)
+    assert not spel.installed().browsers_installed
+    lease = spel.reserve()
+    with pytest.raises(SpelError) as error:
+        spel.open(lease.id, "about:blank")
+    assert error.value.code == "browser-not-installed"
+    assert not spel.reservations()[0].started
+    assert not spel.health().data["browsers_installed"]
+    spel.release(lease.id)
+    assert not spel.reservations()

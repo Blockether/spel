@@ -95,7 +95,7 @@ class SpelError(RuntimeError):
         self, message: str, *, code: str | None = None, hint: str | None = None
     ):
         super().__init__(message)
-        self.code = code
+        self.code = code if isinstance(code, str) and code.strip() else "spel-error"
         self.hint = hint
 
 
@@ -432,6 +432,29 @@ browser bridge, pairing codes or a second Playwright implementation.
 """
 
 
+def _chromium_installed(binary: str) -> bool:
+    # Let the selected binary resolve its revision, platform and cache location.
+    code, output, _ = _execute(
+        binary, ["install", "--dry-run", "--only-shell", "chromium"]
+    )
+    if code:
+        return False
+    for location in re.findall(r"(?m)^\s*Install location:[ \t]*(.+)$", output):
+        root = Path(location.strip())
+        if root.name.startswith("chromium_headless_shell-"):
+            return any(
+                path.is_file() and os.access(path, os.X_OK)
+                for name in (
+                    "headless_shell",
+                    "headless_shell.exe",
+                    "chrome-headless-shell",
+                    "chrome-headless-shell.exe",
+                )
+                for path in root.glob("*/" + name)
+            )
+    return False
+
+
 class Spel:
     """Install Spel explicitly, reserve a session, operate on it, then release it."""
 
@@ -600,10 +623,18 @@ class Spel:
 
     def installed(self) -> Installation | None:
         """Read the managed installation, or None when absent. Never downloads or starts a browser."""
+        return self._installation(check_cache=True)
+
+    def _installation(self, *, check_cache: bool) -> Installation | None:
         with self._db() as db:
             row = db.execute("SELECT * FROM installation WHERE singleton=1").fetchone()
         return (
-            Installation(row["version"], row["executable"], bool(row["browsers"]))
+            Installation(
+                row["version"],
+                row["executable"],
+                bool(row["browsers"])
+                and (not check_cache or _chromium_installed(row["executable"])),
+            )
             if row and Path(row["executable"]).is_file()
             else None
         )
@@ -728,7 +759,7 @@ class Spel:
                 )
             if channel not in _CHANNELS:
                 raise ValueError("channel must be one of " + ", ".join(_CHANNELS))
-        installation = self.installed()
+        installation = self._installation(check_cache=False)
         if installation is None:
             raise SpelError(
                 "Spel is not installed. Call spel.install explicitly first."
@@ -1103,7 +1134,21 @@ class Spel:
         if not 0.001 <= timeout <= 895:
             raise ValueError("timeout must be in [0.001, 895] seconds")
         args = ["open", url]
-        version = self._reservation(session)["version"]
+        row = self._reservation(session)
+        version = row["version"]
+        if (
+            not row["started"]
+            and row["browser"] == "chromium"
+            and not any(
+                row[key]
+                for key in ("cdp", "channel", "headed", "profile", "undetected")
+            )
+            and not _chromium_installed(row["executable"])
+        ):
+            raise SpelError(
+                f"Headless Chromium for Spel {version} is missing. Run the pinned executable with install chromium.",
+                code="browser-not-installed",
+            )
         if version and tuple(map(int, version.split("."))) >= (0, 9, 58):
             args += ["--load-timeout", str(int(timeout * 1000))]
         # The process outlives the load wait, so Spel reports its own timeout.
