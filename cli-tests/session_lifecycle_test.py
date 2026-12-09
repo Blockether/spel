@@ -178,7 +178,7 @@ class SessionLifecycleTest(unittest.TestCase):
             try:
                 self.pty_chain(["--browser", "chromium", "--profile", profile])
             finally:
-                self.assertEqual(self.run_cli("close").returncode, 0)
+                self.command("close")
 
     def test_pipe_commands_retain_state(self):
         self.command("open", self.url)
