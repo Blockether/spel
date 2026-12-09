@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.9.59] - 2026-12-09
+
+### Changed
+- test(cli): preserve the profile cleanup JSON assertion
+- fix(daemon): read the session idle timeout at startup
+- fix(vis-spel): check the Chromium revision before first navigation
+- feat(vis-spel): pass evaluate data as JSON args
+- fix(daemon): blame passed code, not the page, for JS errors
+- chore(vis-spel): release v0.3.0 with the extension manifest
+- build(deps): take vis-agent from the runtime repository
+- fix(extension): keep the Spel catalog callable
+- fix(extension): retain the Spel tool namespace
+- feat(extension): bind vis-spel by declared tool ID
+- feat(vis-spel): bind Babashka tools from JSON
+- feat(vis-spel): declare Babashka tools as data
+- fix(test): reject markers without an issue sign
+- ci(test): check regression issue markers
+- style(test): align regression issue markers
+- feat(vis-spel): add Babashka tools and contract
+- feat(vis-spel): stop an unused Spel daemon after 15 minutes
+- fix(daemon): count only work in the session idle timer
+- chore(vis-spel): release v0.2.1 with Spel 0.9.58
+
+
 ## [v0.9.58] - 2026-12-01
 
 ### Changed
@@ -2126,7 +2150,7 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 - Allure test reporting integration
 - OpenCode agent scaffolding via init-agents
 
-[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.58...HEAD
+[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.59...HEAD
 [v0.5.0]: https://github.com/Blockether/spel/compare/v0.4.2...v0.5.0
 [v0.4.2]: https://github.com/Blockether/spel/compare/v0.4.1...v0.4.2
 [v0.4.1]: https://github.com/Blockether/spel/compare/v0.4.0...v0.4.1
@@ -2239,3 +2263,4 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 [v0.9.56]: https://github.com/Blockether/spel/releases/tag/v0.9.56
 [v0.9.57]: https://github.com/Blockether/spel/releases/tag/v0.9.57
 [v0.9.58]: https://github.com/Blockether/spel/releases/tag/v0.9.58
+[v0.9.59]: https://github.com/Blockether/spel/releases/tag/v0.9.59
