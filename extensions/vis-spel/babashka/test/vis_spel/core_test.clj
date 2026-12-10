@@ -66,7 +66,7 @@
   (is (false? (:browsers-installed (spel/installed))))
   (let [{:keys [id]} (spel/reserve {})]
     (is (thrown-with-msg? Exception #"Chromium.*missing" (spel/open id "about:blank" {})))
-    (is (false? (:started (first (spel/reservations {})))))
+    (is (= "reserved" (:status (first (spel/reservations {})))))
     (spel/release id)
     (is (empty? (spel/reservations {})))))
 
@@ -216,7 +216,7 @@
                                 "executable TEXT NOT NULL, browser TEXT NOT NULL, headed INTEGER NOT NULL, cdp TEXT, started INTEGER NOT NULL DEFAULT 0);\n"
                                 (sql "INSERT INTO reservations VALUES (%s,'agent-old','legacy','/test/spel','chromium',0,NULL,1);" id))
                           :out :string :err :string}))))
-    (is (= [{:label "legacy" :browser "chromium" :profile nil :started true :status "stopped" :stop-reason nil :created nil
+    (is (= [{:label "legacy" :browser "chromium" :profile nil :status "stopped" :stop-reason nil :created nil
              :owner nil :is-owned false :shared [] :id id}]
           (spel/reservations {})))
     (is (= {:id id :name "agent-old" :label "legacy"} (spel/hand-over id b)))

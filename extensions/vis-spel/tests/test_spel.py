@@ -116,10 +116,11 @@ def test_handover_moves_ownership_and_keeps_the_browser(client, caller):
     assert spel.reservations()[0].id is None
     caller["id"] = SESSION_B
     (received,) = spel.reservations(profile="work")
-    assert (received.id, received.owner, received.started) == (
+    assert not hasattr(received, "started")
+    assert (received.id, received.owner, received.status) == (
         lease.id,
         SESSION_B,
-        True,
+        "unknown",
     )
     spel.release(received.id)
     assert spel.reservations() == ()
@@ -898,7 +899,6 @@ def test_health_without_session_reports_spel_and_reservations_without_ids(
             "profile": None,
             "channel": None,
             "undetected": False,
-            "started": True,
             "status": "stopped",
             "stop_reason": "idle_timeout",
         },
@@ -910,7 +910,6 @@ def test_health_without_session_reports_spel_and_reservations_without_ids(
             "profile": "work",
             "channel": None,
             "undetected": False,
-            "started": False,
             "status": "reserved",
             "stop_reason": None,
         },
@@ -1284,7 +1283,7 @@ def test_missing_browser_leaves_reservation_releasable(client, monkeypatch):
     with pytest.raises(SpelError) as error:
         spel.open(lease.id, "about:blank")
     assert error.value.code == "browser-not-installed"
-    assert not spel.reservations()[0].started
+    assert spel.reservations()[0].status == "reserved"
     assert not spel.health().data["browsers_installed"]
     spel.release(lease.id)
     assert not spel.reservations()

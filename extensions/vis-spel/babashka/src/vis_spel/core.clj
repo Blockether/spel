@@ -105,9 +105,9 @@
         filters (cond-> ["1=1"] label (conj (sql "label=%s" label))
                   profile (conj (sql "profile=%s" (str (state/profile-path profile)))))
         rows (state/query (str "SELECT *, " shares-column " FROM reservations WHERE " (str/join " AND " filters) " ORDER BY label;"))]
-    (mapv (fn [{:keys [label browser profile started created owner id] :as row}]
+    (mapv (fn [{:keys [label browser profile created owner id] :as row}]
             (let [people (shared row) owned (= caller owner)]
-              (merge (reservation-state row) {:label label :browser browser :profile (basename profile) :started (state/flag? started)
+              (merge (reservation-state row) {:label label :browser browser :profile (basename profile)
                :created created :owner owner :is-owned owned :shared people
                :id (when (or owned (nil? owner) (some #{caller} people)) id)}))) rows)))
 
@@ -243,7 +243,7 @@
         {:status (if installation "ok" "not_installed") :version version :browsers-installed browsers-installed
          :reservations (mapv (fn [row]
                                (-> row (merge (reservation-state row)) (dissoc :name :executable) (update :headed state/flag?) (update :undetected state/flag?)
-                                 (update :started state/flag?) (update :cdp some?) (update :profile basename))) rows)} ""))))
+                                 (dissoc :started) (update :cdp some?) (update :profile basename))) rows)} ""))))
 
 (defn cancel [session command-id]
   (when-not (and (string? command-id) (re-matches #"[A-Za-z0-9_-]+" command-id) (not= "all" command-id))

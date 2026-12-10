@@ -58,9 +58,6 @@ class ReservationStatus:
     label: str
     browser: str
     profile: Annotated[str | None, "Managed profile name, or None."]
-    started: Annotated[
-        bool, "Historical flag set when the first browser operation is attempted."
-    ]
     status: Annotated[
         str, "Current browser state: reserved, running, stopped or unknown."
     ]
@@ -931,7 +928,6 @@ class Spel:
                 label=row["label"],
                 browser=row["browser"],
                 profile=Path(row["profile"]).name if row["profile"] else None,
-                started=bool(row["started"]),
                 status=status,
                 stop_reason=reason,
                 created=row["created"],
@@ -1721,7 +1717,6 @@ class Spel:
                         else None,
                         "channel": row["channel"],
                         "undetected": bool(row["undetected"]),
-                        "started": bool(row["started"]),
                         "status": status,
                         "stop_reason": reason,
                     }
