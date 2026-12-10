@@ -1,5 +1,7 @@
 """Vis registration and human-facing Activities. The browser logic lives in vis_spel."""
 
+from functools import wraps
+
 from blockether import vis
 
 from vis_spel import _BINDINGS, BrowserResult, Spel, _tool_activity
@@ -19,7 +21,7 @@ ext = vis.Extension()
 ext.prompt = PROMPT
 
 
-def snapshot(
+def _snapshot(
     spel: Spel,
     session: str,
     *,
@@ -36,10 +38,23 @@ def snapshot(
 
 
 # This entry exposes a package view, not the full Python Spel API.
-package_spel = type("PackageSpel", (Spel,), {"snapshot": snapshot})()
-for _id, _label, _show_start, _tag in _BINDINGS:
-    ext.method(
-        getattr(type(package_spel), _id), activity=_tool_activity(_label, _show_start)
-    )
+def _async_method(fn):
+    @wraps(fn)
+    async def handler(*args, **kwargs):
+        return fn(*args, **kwargs)
 
-ext.expose(package_spel, name="spel")
+    return handler
+
+
+class _Handlers(Spel):
+    """Async entry points for the extension worker."""
+
+
+for _id, _label, _show_start, _tag in _BINDINGS:
+    fn = _snapshot if _id == "snapshot" else getattr(Spel, _id)
+    # The SDK derives the registered name from the method.
+    handler = _async_method(fn)
+    handler.__name__ = _id
+    setattr(_Handlers, _id, ext.method(handler, activity=_tool_activity(_label, _show_start)))
+
+ext.expose(_Handlers(), name="spel")

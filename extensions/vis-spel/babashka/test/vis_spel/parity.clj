@@ -20,7 +20,7 @@
                 {:keys [id]} methods
                 :let [id (str/replace id "_" "-")
                       handler-var (ns-resolve (symbol ns-name) (symbol (str namespace "--" id)))]]
-            [(keyword id) handler-var]))))
+            [(keyword id) (fn [& args] @(apply handler-var args))]))))
 
 (defn -main [home fixture-path]
   (let [{:keys [installed health prepare-profile reserve reservations share unshare

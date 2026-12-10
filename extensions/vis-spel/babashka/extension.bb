@@ -1,97 +1,120 @@
 (ns vis-spel.extension
   (:require [vis-spel.core :as core]))
 
-(defn- spel--batch
+(defn- ^:vis/async spel--batch
   [session steps opts]
-  (core/batch session steps opts))
+  (future
+    (core/batch session steps opts)))
 
-(defn- spel--cancel
+(defn- ^:vis/async spel--cancel
   [session command-id]
-  (core/cancel session command-id))
+  (future
+    (core/cancel session command-id)))
 
-(defn- spel--command
+(defn- ^:vis/async spel--command
   [session arguments opts]
-  (core/command session arguments opts))
+  (future
+    (core/command session arguments opts)))
 
-(defn- spel--connect
+(defn- ^:vis/async spel--connect
   [session endpoint]
-  (core/connect session endpoint))
+  (future
+    (core/connect session endpoint)))
 
-(defn- spel--evaluate
+(defn- ^:vis/async spel--evaluate
   [session javascript opts]
-  (core/evaluate session javascript opts))
+  (future
+    (core/evaluate session javascript opts)))
 
-(defn- spel--hand-over
+(defn- ^:vis/async spel--hand-over
   [session to]
-  (core/hand-over session to))
+  (future
+    (core/hand-over session to)))
 
-(defn- spel--health
+(defn- ^:vis/async spel--health
   [opts]
-  (core/health opts))
+  (future
+    (core/health opts)))
 
-(defn- spel--help
+(defn- ^:vis/async spel--help
   [opts]
-  (core/help opts))
+  (future
+    (core/help opts)))
 
-(defn- spel--install
+(defn- ^:vis/async spel--install
   [opts]
-  (core/install opts))
+  (future
+    (core/install opts)))
 
-(defn- spel--installed
+(defn- ^:vis/async spel--installed
   []
-  (core/installed))
+  (future
+    (core/installed)))
 
-(defn- spel--logs
+(defn- ^:vis/async spel--logs
   [session opts]
-  (core/logs session opts))
+  (future
+    (core/logs session opts)))
 
-(defn- spel--open
+(defn- ^:vis/async spel--open
   [session url opts]
-  (core/open session url opts))
+  (future
+    (core/open session url opts)))
 
-(defn- spel--prepare-profile
+(defn- ^:vis/async spel--prepare-profile
   [name]
-  (core/prepare-profile name))
+  (future
+    (core/prepare-profile name)))
 
-(defn- spel--release
+(defn- ^:vis/async spel--release
   [session]
-  (core/release session))
+  (future
+    (core/release session)))
 
-(defn- spel--releases
+(defn- ^:vis/async spel--releases
   [opts]
-  (core/releases opts))
+  (future
+    (core/releases opts)))
 
-(defn- spel--reservations
+(defn- ^:vis/async spel--reservations
   [opts]
-  (core/reservations opts))
+  (future
+    (core/reservations opts)))
 
-(defn- spel--reserve
+(defn- ^:vis/async spel--reserve
   [opts]
-  (core/reserve opts))
+  (future
+    (core/reserve opts)))
 
-(defn- spel--sci
+(defn- ^:vis/async spel--sci
   [session code opts]
-  (core/sci session code opts))
+  (future
+    (core/sci session code opts)))
 
-(defn- spel--screenshot
+(defn- ^:vis/async spel--screenshot
   [session path opts]
-  (core/screenshot session path opts))
+  (future
+    (core/screenshot session path opts)))
 
-(defn- spel--share
+(defn- ^:vis/async spel--share
   [session to]
-  (core/share session to))
+  (future
+    (core/share session to)))
 
-(defn- spel--snapshot
+(defn- ^:vis/async spel--snapshot
   [session opts]
-  (core/snapshot session opts))
+  (future
+    (core/snapshot session opts)))
 
-(defn- spel--spec
+(defn- ^:vis/async spel--spec
   [opts]
-  (core/spec opts))
+  (future
+    (core/spec opts)))
 
-(defn- spel--unshare
+(defn- ^:vis/async spel--unshare
   [session to]
-  (core/unshare session to))
+  (future
+    (core/unshare session to)))
 
 (def vis-prompt
   "Browser -> (spel/help {:name \"workflow\"}); no shell.

@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -59,7 +60,7 @@ def test_package_binds_every_tool_and_maps_the_snapshot_alias(monkeypatch):
         assert len(namespace["methods"]) == 23
     finally:
         _extension_bindings.current.reset(token)
-    assert binding.callbacks["tool:spel.spec"]("spel.snapshot").name == "spel.snapshot"
+    assert asyncio.run(binding.callbacks["tool:spel.spec"]("spel.snapshot")).name == "spel.snapshot"
     seen = []
 
     def snapshot(self, session, *, scope, **_):
@@ -68,10 +69,10 @@ def test_package_binds_every_tool_and_maps_the_snapshot_alias(monkeypatch):
 
     monkeypatch.setattr(Spel, "snapshot", snapshot)
     call = binding.callbacks["tool:spel.snapshot"]
-    assert call("reserved", selector="@e1").action == "snapshot"
+    assert asyncio.run(call("reserved", selector="@e1")).action == "snapshot"
     assert seen == [("reserved", "@e1")]
     with pytest.raises(TypeError, match="alias"):
-        call("reserved", scope="@e1", selector="@e2")
+        asyncio.run(call("reserved", scope="@e1", selector="@e2"))
 
 
 def test_registration_and_all_activity_states(extension):
