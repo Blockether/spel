@@ -147,7 +147,9 @@
       (cond-> (assoc result
                 :system-out    (str out-sw)
                 :system-err    (str err-sw)
-                :allure/context ctx-val)
+                :allure/context ctx-val
+                :allure/start-ms start-ms
+                :allure/stop-ms  stop-ms)
         trace-path (assoc :allure/trace-path (str trace-path))
         har-path   (assoc :allure/har-path   (str har-path))
         video-path (assoc :allure/video-path (str video-path))))))
@@ -358,12 +360,9 @@
   [tc output-dir]
   (let [result-uuid (uuid)
         full-name   (build-full-name tc)
-        duration-ns (long (or (:lazytest.runner/duration tc) 0))
-        duration-ms (long (/ duration-ns 1e6))
-        stop-ms     (+ (long (:start-ms @run-state 0)) duration-ms)
-        ;; Use test-level start/stop approximation
-        ;; Allure cares about relative ordering for timeline
-        start-ms    (- stop-ms duration-ms)
+        ;; Lazytest gives no per-test duration; wrap-try-test-case measures it.
+        start-ms    (long (or (:allure/start-ms tc) (:start-ms @run-state) 0))
+        stop-ms     (long (or (:allure/stop-ms tc) start-ms))
         status-det  (build-status-details tc)
          ;; Write full test-level log (accumulated from all steps via tee-writer)
         out-att     (write-attachment! output-dir (:system-out tc) "Full stdout log")

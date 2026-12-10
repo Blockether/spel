@@ -485,6 +485,23 @@
           (finally
             (clean-dir! base)))))))
 
+;; Regression: lazytest gives no per-test duration, so every result had
+;; start = stop = run start and both reports showed 0 ms for every test.
+(defdescribe test-result-timing-test
+  "Result start/stop come from the measured test case"
+
+  (it "writes the measured duration of a test case"
+    (let [base   (tmp-dir "result-timing-test")
+          run    (#'reporter/wrap-try-test-case
+                   (fn [_tc] (Thread/sleep 60) {:type :pass}))
+          tc     (run {:doc "sleeps 60 ms"})
+          result (#'reporter/build-result tc base)]
+      (try
+        (expect (<= 60 (- (:stop result) (:start result))))
+        (expect (<= (:start result) (:start (first (:steps result)))))
+        (finally
+          (clean-dir! base))))))
+
 ;; =============================================================================
 ;; Allure Reporter Helper Tests
 ;; =============================================================================
