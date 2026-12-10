@@ -1118,7 +1118,7 @@ def test_install_runs_verified_binary_before_recording(client, monkeypatch):
     monkeypatch.setattr(vis_spel, "_execute", run)
     installed = spel.install()
     assert installed.browsers_installed
-    assert installed.version == DEFAULT_VERSION == "0.9.58"
+    assert installed.version == DEFAULT_VERSION == "0.9.59"
     assert calls == [["version"], ["install"]]
     assert spel.installed() == installed
 
@@ -1127,7 +1127,7 @@ def test_install_runs_verified_binary_before_recording(client, monkeypatch):
 def versions(client, monkeypatch):
     spel, calls = client
     binaries = {}
-    for version in ("0.9.33", "0.9.34", "0.9.55", "0.9.56", "0.9.58"):
+    for version in ("0.9.33", "0.9.34", "0.9.55", "0.9.56", "0.9.58", "0.9.59"):
         binary = spel._home / version / "spel"
         binary.parent.mkdir()
         binary.touch()

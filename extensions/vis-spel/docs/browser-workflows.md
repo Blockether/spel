@@ -33,7 +33,7 @@ In Vis `py3`:
 ```python
 print(await spel.releases())  # Available stable native releases
 print(await spel.installed())  # Selected version, or None
-print(await spel.install("0.9.58"))  # Install and select this version
+print(await spel.install("0.9.59"))  # Install and select this version
 # To roll back: await spel.install("0.9.33")
 ```
 
@@ -43,7 +43,7 @@ returns a `ReleasePage` with `releases` (version, URL, publication time) and
 if a filtered page is empty. Extension tags, prereleases and versions older than
 0.9.33 are excluded. GitHub rate limits and network errors are reported, not retried.
 
-`install()` defaults to **0.9.58**. It verifies the official asset's SHA-256 and
+`install()` defaults to **0.9.59**. It verifies the official asset's SHA-256 and
 reported version, then installs Playwright browsers. Pass `browsers=False` to skip
 browser setup. The same call handles upgrades and rollbacks:
 
@@ -320,7 +320,7 @@ Install native Spel 0.9.41 or newer and put Lightpanda 1.0.0 on `PATH` first.
 The extension does not download Lightpanda automatically.
 
 ```python
-await spel.install(version="0.9.58", browsers=False)
+await spel.install(version="0.9.59", browsers=False)
 lease = await spel.reserve(browser="lightpanda")
 try:
     await spel.open(lease.id, "https://example.com")
@@ -359,3 +359,8 @@ The trusted-worker suite runs from the Vis checkout:
 ```bash
 clojure -Sdeps '{:aliases {:spel-test {:extra-paths ["../spel/extensions/vis-spel/tests"]}}}' -M:test:spel-test --dir ../spel/extensions/vis-spel/tests --namespace vis-spel-host-test
 ```
+
+Reservation status is `reserved` before first use, `running` while the browser is connected,
+`stopped` after it closes, and `unknown` when health cannot be checked. An idle shutdown
+sets `stop_reason` to `idle_timeout` when the daemon recorded that reason. The reservation
+survives until released. Native versions before 0.9.59 count health probes as activity.

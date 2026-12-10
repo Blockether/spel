@@ -269,11 +269,11 @@
             }
           },
           {
-            "doc": "Install or switch to a pinned official stable release after SHA-256 verification.\n\nRequires Spel 0.9.33 or newer. The default is 0.9.58 with Playwright browsers.\nUse releases() to find versions. Upgrades and rollbacks use this same method.\n\nNew reservations use the selected version. Existing reservations keep their\noriginal executable, even across reloads. No running sessions are restarted.\nCached binaries are verified against GitHub before reuse, so a rollback also\nneeds network access. A failed download, version check or browser setup leaves\nthe previous selection and all reservations intact.\n\nWrites managed files under ~/.vis/spel. Browser setup uses Playwright's cache\nand is skipped with browsers=False. It never runs at import or reload, and it\nnever changes PATH. System packages are not installed, so Linux may need\nadministrator setup.",
+            "doc": "Install or switch to a pinned official stable release after SHA-256 verification.\n\nRequires Spel 0.9.33 or newer. The default is 0.9.59 with Playwright browsers.\nUse releases() to find versions. Upgrades and rollbacks use this same method.\n\nNew reservations use the selected version. Existing reservations keep their\noriginal executable, even across reloads. No running sessions are restarted.\nCached binaries are verified against GitHub before reuse, so a rollback also\nneeds network access. A failed download, version check or browser setup leaves\nthe previous selection and all reservations intact.\n\nWrites managed files under ~/.vis/spel. Browser setup uses Playwright's cache\nand is skipped with browsers=False. It never runs at import or reload, and it\nnever changes PATH. System packages are not installed, so Linux may need\nadministrator setup.",
             "id": "install",
             "parameters": [
               {
-                "default": "0.9.58",
+                "default": "0.9.59",
                 "name": "version",
                 "required": false,
                 "type": "string"

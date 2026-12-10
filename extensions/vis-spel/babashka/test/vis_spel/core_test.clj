@@ -27,7 +27,7 @@
   (let [action (some #{"version" "health" "batch"} args)]
     (cond
       (some #{"--dry-run"} args) [0 (str "  Install location: " (fs/path state/*home* "chromium_headless_shell-1248")) ""]
-      (= action "version") [0 "spel 0.9.58\n" ""]
+      (= action "version") [0 "spel 0.9.59\n" ""]
       (= action "health") [1 "{\"status\":\"stopped\"}" "warning"]
       @*native-error* [1 "{\"error\":\"Fixture failure\",\"error_code\":\"FIXTURE\"}" ""]
       (= action "batch") [0 (json/generate-string
@@ -56,7 +56,7 @@
           shell (fs/file dir "headless_shell")]
       (spit shell "")
       (.setExecutable shell true))
-    (state/query (sql "INSERT INTO installation VALUES(1,'0.9.58',%s,1);" binary))
+    (state/query (sql "INSERT INTO installation VALUES(1,'0.9.59',%s,1);" binary))
     binary))
 
 (deftest missing-browser-keeps-the-reservation-releasable
@@ -84,7 +84,7 @@
   (is (= "not_installed" (get-in (spel/health {}) [:data :status])))
   (is (thrown-with-msg? Exception #"not installed" (spel/reserve {})))
   (let [binary (seed!)]
-    (is (= {:executable binary :version "0.9.58" :browsers-installed true} (spel/installed)))
+    (is (= {:executable binary :version "0.9.59" :browsers-installed true} (spel/installed)))
     (fs/delete binary)
     (is (nil? (spel/installed)))
     (spit binary "test executable"))
@@ -116,19 +116,19 @@
   (let [asset "spel-fixture"
         data (.getBytes "abc" "UTF-8")
         digest "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        url (str "https://github.com/Blockether/spel/releases/download/v0.9.58/" asset)
+        url (str "https://github.com/Blockether/spel/releases/download/v0.9.59/" asset)
         asset-data (atom {:name asset :digest digest :browser_download_url url :size 3})]
     (with-redefs [install/asset-name (constantly asset)
                   install/metadata (fn [path]
                                      (if (str/starts-with? path "?")
-                                       [[{:tag_name "vis-spel/v0.2.1"} {:tag_name "v0.9.58" :published_at "date"}
-                                         {:tag_name "v0.9.10"} {:tag_name "v0.9.59" :prerelease true}] "rel=\"next\""]
-                                       [{:tag_name "v0.9.58" :assets [@asset-data]} ""]))
+                                       [[{:tag_name "vis-spel/v0.2.1"} {:tag_name "v0.9.59" :published_at "date"}
+                                         {:tag_name "v0.9.10"} {:tag_name "v0.9.60" :prerelease true}] "rel=\"next\""]
+                                       [{:tag_name "v0.9.59" :assets [@asset-data]} ""]))
                   install/request (fn [actual _]
                                     (is (= url actual))
                                     {:body (java.io.ByteArrayInputStream. data)})]
-      (is (= {:page 1 :next-page 2 :releases [{:version "0.9.58" :published-at "date"
-                                               :url "https://github.com/Blockether/spel/releases/tag/v0.9.58"}]}
+      (is (= {:page 1 :next-page 2 :releases [{:version "0.9.59" :published-at "date"
+                                               :url "https://github.com/Blockether/spel/releases/tag/v0.9.59"}]}
             (spel/releases {})))
       (is (thrown-with-msg? Exception #"positive integer" (spel/releases {:page 0})))
       (is (thrown-with-msg? Exception #"stable version" (spel/install {:version "nightly"})))

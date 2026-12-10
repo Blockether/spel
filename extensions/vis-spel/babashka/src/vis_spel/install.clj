@@ -105,7 +105,7 @@
             (finally (fs/delete-if-exists temp)))))
       (str path))))
 
-(defn install [{:keys [version browsers] :or {version "0.9.58" browsers true}}]
+(defn install [{:keys [version browsers] :or {version "0.9.59" browsers true}}]
   (let [binary (download version) [code out] (native/execute binary ["version"] {})]
     (when (or (not (zero? code)) (not= (str "spel " version) (str/trim out)))
       (fail (str "Downloaded executable did not report Spel " version ". Check (spel/releases {}) for a supported release.")))
