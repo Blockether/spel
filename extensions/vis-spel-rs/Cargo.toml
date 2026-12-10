@@ -1,0 +1,26 @@
+[package]
+name = "vis-spel"
+version = "0.4.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+vis-extension = { git = "https://github.com/Blockether/vis", rev = "f03a6a6d12f0e4324a416f6159529a075456c598" }
+vis-extension-macros = { git = "https://github.com/Blockether/vis", rev = "f03a6a6d12f0e4324a416f6159529a075456c598" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+rusqlite = { version = "0.40", features = ["bundled"] }
+sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["rt"] }
+ureq = "3"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+vis-extension-test = { git = "https://github.com/Blockether/vis", rev = "f03a6a6d12f0e4324a416f6159529a075456c598" }
+
+[profile.release]
+lto = "thin"
+strip = true

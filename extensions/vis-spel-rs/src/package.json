@@ -1,0 +1,285 @@
+{
+  "contract_version": 2,
+  "name": "vis-spel",
+  "version": "0.4.0",
+  "description": "Verified Spel installation and reserved browser automation sessions.",
+  "category": "tools",
+  "alias": "spel",
+  "$defs": {
+    "browser_result": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "data": {},
+        "session": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session",
+        "action",
+        "data",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "session_summary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "label"
+      ],
+      "type": "object"
+    },
+    "installation": {
+      "additionalProperties": false,
+      "properties": {
+        "browsers_installed": {
+          "type": "boolean"
+        },
+        "executable": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "executable",
+        "browsers_installed"
+      ],
+      "type": "object"
+    },
+    "field": {
+      "additionalProperties": false,
+      "properties": {
+        "default_is_none": {
+          "type": "boolean"
+        },
+        "has_default": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "required",
+        "has_default",
+        "default_is_none"
+      ],
+      "type": "object"
+    },
+    "namespace": {
+      "additionalProperties": false,
+      "properties": {
+        "members": {
+          "items": {
+            "$ref": "#/$defs/tool"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "members"
+      ],
+      "type": "object"
+    },
+    "parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "default_is_none": {
+          "type": "boolean"
+        },
+        "default_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "has_default": {
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "positional_only",
+            "positional_or_keyword",
+            "var_positional",
+            "keyword_only",
+            "var_keyword"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "required",
+        "has_default",
+        "default_is_none",
+        "kind",
+        "default_source"
+      ],
+      "type": "object"
+    },
+    "tool": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/parameter"
+          },
+          "type": "array"
+        },
+        "returns": {
+          "$ref": "#/$defs/type"
+        },
+        "signature": {
+          "type": "string"
+        },
+        "tag": {
+          "enum": [
+            "observation",
+            "mutation",
+            "verification",
+            "external"
+          ]
+        },
+        "version": {
+          "const": 1
+        }
+      },
+      "required": [
+        "version",
+        "name",
+        "tag",
+        "description",
+        "signature",
+        "parameters",
+        "returns"
+      ],
+      "type": "object"
+    },
+    "type": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "items": {
+            "$ref": "#/$defs/type"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "any",
+            "null",
+            "scalar",
+            "opaque",
+            "unresolved",
+            "union",
+            "literal",
+            "generic",
+            "record",
+            "reference"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "sequence_field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "items": {
+            "type": [
+              "string",
+              "integer",
+              "boolean",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "variadic": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "description",
+        "arguments",
+        "fields",
+        "values",
+        "variadic",
+        "sequence_field"
+      ],
+      "type": "object"
+    }
+  },
+  "implementations": {
+    "native": {
+      "entry": "bin/vis-spel",
+      "protocol": {
+        "min": 1,
+        "max": 1
+      }
+    }
+  }
+}

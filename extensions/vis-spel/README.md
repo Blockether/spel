@@ -25,6 +25,9 @@ The Babashka implementation does not require Vis Python. It requires the
 `sqlite3` command (3.38 or newer) on PATH. It does not download a SQLite pod.
 Both runtimes use the same verified native Spel binary and reservation database.
 
+The [Rust worker](../vis-spel-rs/README.md) replaces these implementations after
+the native-package cutover. The install steps above still use this package.
+
 In Babashka, use `(spel/help {:name "workflow"})` for the workflow guide.
 If a tool has optional arguments, pass its options map last. For example,
 `(spel/snapshot reservation-id {:frames true})` includes iframe content.

@@ -1,0 +1,597 @@
+use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::LazyLock, time::Duration};
+
+use rusqlite::params;
+use serde_json::{Value, json};
+use vis_extension_test::{Host, with_worker};
+
+use super::*;
+
+static FIXTURE: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../vis-spel/tests/fixtures/runtime-parity.json"
+    ))
+    .unwrap()
+});
+
+fn fixture(key: &str) -> &str {
+    FIXTURE[key].as_str().unwrap()
+}
+
+fn fake_binary(root: &Path) -> std::path::PathBuf {
+    let binary = root.join("fake-spel");
+    let source = r#"#!/usr/bin/env python3
+import json, sys, pathlib
+args = sys.argv[1:]
+root = pathlib.Path(__file__).parent
+errors = root / 'fail'
+if args == ['version']:
+    print('spel 0.9.58')
+    sys.exit(0)
+if args[:1] == ['install']:
+    sys.exit(0)
+payload = sys.stdin.read()
+with (root / 'argv.jsonl').open('a') as log:
+    log.write(json.dumps([args,payload])+'\n')
+if errors.exists():
+    print(json.dumps({'error_code':'fixture-error','error':'fixture failure','hint':'check fixture'}))
+    sys.exit(2)
+response = json.loads((root / 'response.json').read_text())
+if 'batch' in args:
+    response = {'results':[{'cmd':cmd, 'success':True, 'data': {'result': cmd[-1]} if cmd[0]=='fill' else response, 'error':None} for cmd in json.loads(payload)]}
+print(json.dumps(response))
+sys.stderr.write('fixture warning\n')
+"#;
+    fs::write(&binary, source).unwrap();
+    fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(
+        root.join("response.json"),
+        FIXTURE["native_response"].to_string(),
+    )
+    .unwrap();
+    binary
+}
+
+fn pin(state: &State, binary: &Path, version: &str) {
+    state
+        .db(|db| {
+            db.execute(
+                "INSERT OR REPLACE INTO installation VALUES(1,?,?,1)",
+                params![version, binary.to_str()],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+}
+
+fn invoke(state: &State, method: &str, args: Value, caller: Option<&str>) -> Result<Value> {
+    let row = declaration_rows()
+        .iter()
+        .find(|row| row["id"] == method)
+        .unwrap();
+    dispatch(
+        state.clone(),
+        method,
+        &normalize_arguments(row, args)?,
+        caller,
+    )
+}
+
+async fn call_host(host: &mut Host, method: &str, args: Value, caller: &str) -> Value {
+    let id = host.request(json!({"op":"call","call":"test-call","kind":"tool","target":format!("spel.{method}"),"arguments":args,"context":{"session_id":caller}})).await.unwrap();
+    loop {
+        let event = host.receive_control().await.unwrap();
+        if event["id"] == id && event.get("value").is_some() {
+            return event["value"].clone();
+        }
+        assert_eq!(event["service"], "activity-publish", "{event}");
+        assert!(event["payload"]["headline"].is_string(), "{event}");
+        host.answer(&event, json!(true)).await.unwrap();
+    }
+}
+
+#[test]
+fn manifest_matches_all_legacy_methods_and_schema_refs() {
+    let ext = extension(State("no-state".into()));
+    let generated = manifest::declaration(&ext, metadata().unwrap()).unwrap();
+    let stored: Value = serde_json::from_str(include_str!("../vis-extension.json")).unwrap();
+    let source: Value =
+        serde_json::from_str(include_str!("../../vis-spel/vis-extension.json")).unwrap();
+    assert_eq!(generated, stored);
+    for key in [
+        "groups",
+        "tools",
+        "$defs",
+        "alias",
+        "name",
+        "description",
+        "category",
+        "version",
+        "contract_version",
+    ] {
+        assert_eq!(generated[key], source[key], "{key}");
+    }
+    let source = include_str!("../../vis-spel/extension.py");
+    assert_eq!(
+        source
+            .split(r#"PROMPT = r""""#)
+            .nth(1)
+            .unwrap()
+            .split(r#"""""#)
+            .next()
+            .unwrap(),
+        include_str!("prompt.txt")
+    );
+}
+
+#[test]
+fn discovery_requires_no_home_and_returns_complete_catalog() {
+    let base = tempfile::tempdir().unwrap();
+    let state = State(base.path().join("not-created"));
+    let listing = invoke(&state, "help", json!({}), None).unwrap();
+    let namespaces = invoke(&state, "spec", json!({}), None).unwrap();
+    let tools = namespaces[0]["members"].as_array().unwrap();
+    assert_eq!(tools.len(), 23);
+    for tool in tools {
+        let name = &tool["name"];
+        let detail = invoke(&state, "help", json!({"name":name}), None).unwrap();
+        assert!(listing.as_str().unwrap().contains(name.as_str().unwrap()));
+        assert!(
+            detail
+                .as_str()
+                .unwrap()
+                .contains(tool["description"].as_str().unwrap())
+        );
+    }
+    let spec = invoke(&state, "spec", json!({"name":"spel.snapshot"}), None).unwrap();
+    assert_eq!(spec["returns"]["name"], "BrowserResult");
+    assert_eq!(spec["parameters"][1]["kind"], "keyword_only");
+    assert!(
+        invoke(&state, "help", json!({"name":"spel.viewport"}), None)
+            .unwrap_err()
+            .message
+            .contains("spel.command")
+    );
+    assert!(
+        invoke(&state, "help", json!({"name":"workflow"}), None)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .contains("spel.snapshot(lease.id, frames=True)")
+    );
+    assert!(!state.0.exists());
+}
+
+#[test]
+fn concurrent_profile_reservations_exclude_each_other() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().to_owned());
+    pin(&state, &fake_binary(root.path()), fixture("version"));
+    state.prepare_profile("profile").unwrap();
+    let barrier = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        let first = scope.spawn(|| {
+            barrier.wait();
+            state.reserve(&json!({"profile":"profile","label":"first"}), None)
+        });
+        barrier.wait();
+        let second = state.reserve(&json!({"profile":"profile","label":"second"}), None);
+        assert_ne!(first.join().unwrap().is_ok(), second.is_ok());
+    });
+}
+
+#[test]
+fn legacy_database_rows_remain_visible_and_pinned() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().to_owned());
+    let id = "123456789012345678901234567890ab";
+    let connection = rusqlite::Connection::open(root.path().join("sessions.sqlite3")).unwrap();
+    connection.execute_batch("CREATE TABLE reservations (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, label TEXT UNIQUE NOT NULL, executable TEXT NOT NULL, browser TEXT NOT NULL, headed INTEGER NOT NULL, cdp TEXT, started INTEGER NOT NULL DEFAULT 0); CREATE TABLE shares (reservation TEXT NOT NULL, session TEXT NOT NULL, PRIMARY KEY (reservation, session)); INSERT INTO shares VALUES ('gone','old-share');").unwrap();
+    connection.execute("INSERT INTO reservations VALUES (?,'agent-legacy','legacy','/pinned/spel','chromium',0,NULL,0)",[id]).unwrap();
+    drop(connection);
+    let row = &state
+        .list(&json!({}), Some(fixture("caller")), false)
+        .unwrap()[0];
+    assert_eq!(row["id"], id);
+    assert_eq!(row["owner"], Value::Null);
+    assert_eq!(
+        state.reservation(id).unwrap().executable,
+        Path::new("/pinned/spel")
+    );
+    assert_eq!(
+        state
+            .db(
+                |db| Ok(db.query_row("SELECT count(*) FROM shares", [], |row| row
+                    .get::<_, i64>(0))?)
+            )
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn command_policy_protects_global_flags_and_rejects_bad_endpoints() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().join("not-created"));
+    for flag in [
+        "--all-sessions",
+        "--profile=personal",
+        "--help",
+        "--cdp=https://example.com",
+        "--engine=lightpanda",
+    ] {
+        let error = invoke(
+            &state,
+            "command",
+            json!({"session":"none","arguments":["get",flag]}),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "invalid-arguments");
+    }
+    for endpoint in [
+        "ws://name:password@localhost",
+        "http://localhost/?secret=1",
+        "ftp://localhost",
+    ] {
+        let error = invoke(
+            &state,
+            "connect",
+            json!({"session":"none","endpoint":endpoint}),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "invalid-arguments");
+    }
+    assert!(!state.0.exists());
+}
+
+#[test]
+fn legacy_fixture_cli_shapes_and_reservation_visibility() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().to_owned());
+    let owner = fixture("caller");
+    let target = fixture("target");
+    assert_eq!(
+        invoke(&state, "installed", json!({}), Some(owner)).unwrap(),
+        Value::Null
+    );
+    assert_eq!(
+        invoke(&state, "health", json!({}), Some(owner)).unwrap()["data"]["status"],
+        "not_installed"
+    );
+    let binary = fake_binary(root.path());
+    pin(&state, &binary, fixture("version"));
+    assert_eq!(
+        invoke(&state, "installed", json!({}), Some(owner)).unwrap()["browsers_installed"],
+        false
+    );
+    invoke(
+        &state,
+        "prepare_profile",
+        json!({"name":fixture("profile")}),
+        Some(owner),
+    )
+    .unwrap();
+    let lease = invoke(
+        &state,
+        "reserve",
+        json!({"label":fixture("label"),"profile":fixture("profile")}),
+        Some(owner),
+    )
+    .unwrap();
+    let id = lease["id"].as_str().unwrap();
+    let cdp = invoke(&state, "reserve", json!({"label":"other"}), Some(owner)).unwrap();
+    let cdp_id = &cdp["id"];
+    let list = |caller| {
+        invoke(
+            &state,
+            "reservations",
+            json!({"label":fixture("label")}),
+            Some(caller),
+        )
+        .unwrap()[0]
+            .clone()
+    };
+    assert_eq!(list(owner)["id"], id);
+    assert_eq!(list(target)["id"], Value::Null);
+    invoke(
+        &state,
+        "share",
+        json!({"session":id,"to":target}),
+        Some(owner),
+    )
+    .unwrap();
+    assert_eq!(list(target)["id"], id);
+    invoke(
+        &state,
+        "unshare",
+        json!({"session":id,"to":target}),
+        Some(owner),
+    )
+    .unwrap();
+    assert_eq!(list(target)["id"], Value::Null);
+    invoke(
+        &state,
+        "hand_over",
+        json!({"session":id,"to":format!("vis_session_id#{target}")}),
+        Some(owner),
+    )
+    .unwrap();
+    assert_eq!(list(target)["id"], id);
+    assert_eq!(list(owner)["id"], Value::Null);
+    let picture = root.path().join("test-screen.png");
+    for (tool, action, args) in [
+        (
+            "connect",
+            "open",
+            json!({"session":cdp_id,"endpoint":fixture("endpoint")}),
+        ),
+        ("open", "open", json!({"session":id,"url":fixture("url")})),
+        (
+            "snapshot",
+            "snapshot",
+            json!({"session":id,"selector":"#main","depth":2}),
+        ),
+        (
+            "command",
+            "get",
+            json!({"session":id,"arguments":["get","title"]}),
+        ),
+        (
+            "evaluate",
+            "eval-js",
+            json!({"session":id,"javascript":fixture("script"),"args":["a\nb"]}),
+        ),
+        ("sci", "eval-sci", json!({"session":id,"code":"(+ 20 22)"})),
+        (
+            "screenshot",
+            "screenshot",
+            json!({"session":id,"path":picture,"full_page":false}),
+        ),
+        ("health", "health", json!({"session":id})),
+        (
+            "cancel",
+            "cancel",
+            json!({"session":id,"command_id":"known-1"}),
+        ),
+        ("logs", "logs", json!({"session":id})),
+    ] {
+        let result = invoke(&state, tool, args, Some(target)).unwrap();
+        assert_eq!(result["action"], action);
+        assert_eq!(result["data"], FIXTURE["native_response"]);
+        assert_eq!(result["warnings"], fixture("warnings"));
+    }
+    let log = fs::read_to_string(root.path().join("argv.jsonl")).unwrap();
+    let calls: Vec<Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let flags = |index: usize| calls[index][0].as_array().unwrap();
+    assert!(
+        flags(0)
+            .windows(2)
+            .any(|p| p == ["--cdp", fixture("endpoint")])
+    );
+    assert!(flags(1).ends_with(&[
+        json!("open"),
+        json!(fixture("url")),
+        json!("--load-timeout"),
+        json!("60000")
+    ]));
+    assert!(flags(2).ends_with(&[
+        json!("snapshot"),
+        json!("-c"),
+        json!("-i"),
+        json!("-s"),
+        json!("#main"),
+        json!("-d"),
+        json!("2")
+    ]));
+    assert!(flags(4).ends_with(&[json!("eval-js"), json!("--stdin")]));
+    assert_eq!(
+        calls[4][1],
+        format!("({}\n)(...[\"a\\nb\"])", fixture("script"))
+    );
+    assert_eq!(calls[5][1], "(+ 20 22)");
+    assert!(flags(6).ends_with(&[
+        json!("screenshot"),
+        json!(picture),
+        json!("-a"),
+        json!("--viewport")
+    ]));
+    fs::write(root.path().join("fail"), "").unwrap();
+    let error = invoke(&state, "release", json!({"session":id}), Some(target)).unwrap_err();
+    assert_eq!(error.code, "fixture-error");
+    assert_eq!(error.hint.as_deref(), Some("check fixture"));
+    assert_eq!(list(target)["id"], id);
+    fs::remove_file(root.path().join("fail")).unwrap();
+    for session in [json!(id), cdp_id.clone()] {
+        assert_eq!(
+            invoke(&state, "release", json!({"session":session}), Some(target)).unwrap()["action"],
+            "close"
+        );
+    }
+    assert_eq!(
+        invoke(&state, "reservations", json!({}), Some(target)).unwrap(),
+        json!([])
+    );
+}
+
+#[test]
+fn fake_host_calls_group_and_replays_fixture_batch() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().to_owned());
+    pin(&state, &fake_binary(root.path()), fixture("version"));
+    let ext = extension(state);
+    let declaration = manifest::declaration(&ext, metadata().unwrap()).unwrap();
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(with_worker(ext,Duration::from_secs(8),async move |mut host| {
+        host.hello().await.unwrap();
+        let bound = host.bind(declaration).await.unwrap();
+        assert_eq!(bound["bound"].as_array().unwrap().len(),23);
+        assert!(bound["bound"].as_array().unwrap().contains(&json!("spel.batch")));
+        assert_eq!(bound["prompt"],include_str!("prompt.txt"));
+        let caller = fixture("caller");
+        let spec = call_host(&mut host,"spec",json!({"name":"spel.snapshot"}),caller).await;
+        assert_eq!(spec["name"],"spel.snapshot");
+        let reserve = call_host(&mut host,"reserve",json!({"label":fixture("label")}),caller).await;
+        let rows = call_host(&mut host,"reservations",json!({}),caller).await;
+        assert_eq!(rows[0]["owner"],caller);
+        assert_eq!(rows[0]["id"],reserve["id"]);
+        let batch = call_host(&mut host,"batch",json!({"session":reserve["id"],"steps":FIXTURE["steps"]}),caller).await;
+        assert_eq!(batch["session"],reserve["name"]);
+        assert_eq!(batch["warnings"],fixture("warnings"));
+        assert_eq!(batch["data"]["output"],json!([{"id":null,"log":"start"},{"id":"title","value":FIXTURE["native_response"]["result"]}]));
+        host.stop().await.unwrap();
+    })).unwrap();
+}
+
+#[test]
+#[ignore = "requires official Spel CLI and installed Chromium"]
+fn native_chromium_dom_roundtrip() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().to_owned());
+    let binary = std::env::var_os("SPEL_TEST_BINARY").expect("set SPEL_TEST_BINARY");
+    let binary = Path::new(&binary);
+    let output = cli::execute(binary, &cli::words(&["version"]), None, 10.0).unwrap();
+    let version = output.text.trim().strip_prefix("spel ").unwrap();
+    assert!(install::chromium_installed(binary).unwrap());
+    pin(&state, binary, version);
+    let reserve = invoke(&state, "reserve", json!({}), None).unwrap();
+    let id = &reserve["id"];
+    let exercise = || -> Result<Value> {
+        invoke(
+            &state,
+            "open",
+            json!({"session":id,"url":"data:text/html,<title>Rust Spel test</title><label>Name<input id=name></label>"}),
+            None,
+        )?;
+        let snapshot = invoke(&state, "snapshot", json!({"session":id}), None)?;
+        assert!(
+            snapshot["data"]["snapshot"]
+                .as_str()
+                .unwrap()
+                .contains("Name")
+        );
+        invoke(
+            &state,
+            "command",
+            json!({"session":id,"arguments":["fill","#name","Ada"]}),
+            None,
+        )?;
+        invoke(
+            &state,
+            "evaluate",
+            json!({"session":id,"javascript":"document.querySelector('#name').value"}),
+            None,
+        )
+    };
+    let outcome = std::panic::catch_unwind(exercise);
+    let released = invoke(&state, "release", json!({"session":id}), None);
+    assert_eq!(outcome.unwrap().unwrap()["data"]["result"], "Ada");
+    assert!(released.is_ok(), "{released:?}");
+}
+
+#[test]
+fn batch_masks_secrets_and_pause_stops_without_a_native_call() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().to_owned());
+    pin(&state, &fake_binary(root.path()), fixture("version"));
+    let ext = extension(state);
+    let declaration = manifest::declaration(&ext, metadata().unwrap()).unwrap();
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(with_worker(ext,Duration::from_secs(8),async move |mut host| {
+        host.hello().await.unwrap();
+        host.bind(declaration).await.unwrap();
+        let reserve = call_host(&mut host,"reserve",json!({}),fixture("caller")).await;
+        let id = host.call("private-batch","spel.batch",json!({"session":reserve["id"],"steps":[["pause","Ready?","--timeout","2"],["fill","#secret","${PASSWORD}"]],"secrets":{"PASSWORD":"Synthetic password"}})).await.unwrap();
+        let mut operations = Vec::new();
+        loop {
+            let event = host.receive_control().await.unwrap();
+            if event["id"] == id && event.get("value").is_some() {
+                assert_eq!(event["value"]["data"]["results"][1]["cmd"][2],"${PASSWORD}");
+                assert_eq!(event["value"]["data"]["results"][1]["data"]["result"],"${PASSWORD}");
+                assert!(!event.to_string().contains("test-only-plaintext"));
+                break;
+            }
+            let payload = &event["payload"];
+            let service = event["service"].as_str().unwrap();
+            let value = match service {
+                "activity-publish" => {
+                    assert!(!payload.to_string().contains("test-only-plaintext")); json!(true)
+                }
+                "ask-form" if payload["title"] == "Browser step secrets" => {
+                    operations.push("password");
+                    assert_eq!(payload["nodes"][0]["type"],"password");
+                    json!({"is_submitted":true,"request_id":"form","reason":"submitted","values":{"PASSWORD":"vis-secret:fake"}})
+                }
+                "ask-form" => {
+                    operations.push("pause");
+                    assert_eq!(payload["submit_label"],"Continue");
+                    assert_eq!(payload["cancel_label"],"Stop");
+                    assert_eq!(payload["timeout_ms"],2000);
+                    json!({"is_submitted":true,"request_id":"pause","reason":"submitted"})
+                }
+                "secret-reveal" => {
+                    operations.push("reveal"); assert_eq!(payload,"vis-secret:fake"); json!("test-only-plaintext")
+                }
+                "secret-forget" => {
+                    operations.push("forget"); assert_eq!(payload,"vis-secret:fake"); json!(true)
+                }
+                _ => panic!("unexpected host service {service}"),
+            };
+            host.answer(&event,value).await.unwrap();
+        }
+        assert_eq!(operations,["password","reveal","forget","pause"]);
+        let stop = host.call("stop-batch","spel.batch",json!({"session":reserve["id"],"steps":[["pause","Stop now"],["get","title"]]})).await.unwrap();
+        loop {
+            let event = host.receive_control().await.unwrap();
+            if event["id"] == stop && event.get("error").is_some() {
+                assert!(event["error"]["message"].as_str().unwrap().contains("got no Continue"));
+                break;
+            }
+            let reply = match event["service"].as_str().unwrap() {
+                "activity-publish" => json!(true),
+                "ask-form" => json!({"is_submitted":false,"request_id":"stopped","reason":"cancelled"}),
+                service => panic!("unexpected host service {service}"),
+            };
+            host.answer(&event,reply).await.unwrap();
+        }
+        host.stop().await.unwrap();
+    })).unwrap();
+    assert_eq!(
+        fs::read_to_string(root.path().join("argv.jsonl"))
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn subprocess_timeout_and_output_limit_do_not_retry() {
+    let root = tempfile::tempdir().unwrap();
+    let binary = root.path().join("fake");
+    let marker = root.path().join("calls");
+    fs::write(
+        &binary,
+        r#"#!/usr/bin/env python3
+import pathlib, sys, time
+with (pathlib.Path(__file__).parent / 'calls').open('a') as calls:
+    calls.write('ran\n')
+if sys.argv[1] == 'wait':
+    time.sleep(20)
+else:
+    sys.stdout.write('a' * (4 * 1024 * 1024 + 1))
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
+    let wait = cli::execute(&binary, &cli::words(&["wait"]), None, 1.0)
+        .err()
+        .unwrap();
+    assert!(wait.message.contains("timed out; not retried"));
+    let large = cli::execute(&binary, &cli::words(&["large"]), None, 5.0)
+        .err()
+        .unwrap();
+    assert!(large.message.contains("exceeded 4 MiB"));
+    assert_eq!(fs::read_to_string(marker).unwrap(), "ran\nran\n");
+}
