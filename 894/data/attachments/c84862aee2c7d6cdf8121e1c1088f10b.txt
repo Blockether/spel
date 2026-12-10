@@ -1,1 +1,0 @@
-{:status 200, :status-text "OK", :url "http://localhost:35017/health", :ok? true, :headers {"date" "Thu, 10 Dec 2026 00:50:48 GMT", "content-type" "application/json", "content-length" "15"}, :body "{\"status\":\"ok\"}"}

@@ -1,2 +1,0 @@
-Merged 4 files from 2 directories into /tmp/merge-test2168263982473187293/merged/
-  3 test results
