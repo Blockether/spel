@@ -296,6 +296,14 @@
       (spit sw content)
       sw)))
 
+(def ^:private sw-trace-param-src
+  "Trace parameter lookup as Playwright 1.65 minifies it in sw.bundle.js."
+  "function ba(e,t,n){let r=t.searchParams.get(`trace`);if(!r)throw Error(`trace parameter is missing`);ga.set(e,r);let i=ha.get(r)}")
+
+(def ^:private sw-csp-header-src
+  "Snapshot CSP header code as Playwright 1.65 minifies it in sw.bundle.js."
+  "return _a&&o.headers.append(`Content-Security-Policy`,`upgrade-insecure-requests`),o}return fetch(e.request)")
+
 (defdescribe safari-sw-patches-test
   "Tests for Safari Service Worker patch functions"
 
@@ -304,12 +312,13 @@
     (it "patches trace parameter fallback"
       (let [base    (tmp-dir "safari-compat-test")
             report  (io/file base "report")
-            content "if(!n)throw new Error(\"trace parameter is missing\")"
+            content sw-trace-param-src
             _       (write-sw-bundle! report content)]
         (try
           (#'reporter/patch-sw-safari-compat! report)
           (let [patched (slurp (io/file report "trace-viewer" "sw.bundle.js"))]
-            (expect (str/includes? patched "n=$e.get(s)"))
+            (expect (str/includes? patched "let r=t.searchParams.get(`trace`)||ga.get(e);"))
+            (expect (str/includes? patched "ga.set(e,r);let i=ha.get(r)"))
             (expect (not (= content patched))))
           (finally
             (clean-dir! base)))))
@@ -317,7 +326,7 @@
     (it "is idempotent — does not double-patch"
       (let [base    (tmp-dir "safari-compat-idem-test")
             report  (io/file base "report")
-            content "if(!n)throw new Error(\"trace parameter is missing\")"
+            content sw-trace-param-src
             _       (write-sw-bundle! report content)]
         (try
           (#'reporter/patch-sw-safari-compat! report)
@@ -407,28 +416,24 @@
     (it "patches Response.headers.set to new Response construction"
       (let [base    (tmp-dir "safari-headers-test")
             report  (io/file base "report")
-            content (str "return Fn&&_.headers.set(\"Content-Security-Policy\","
-                      "\"upgrade-insecure-requests\"),_")
+            content sw-csp-header-src
             _       (write-sw-bundle! report content)]
         (try
           (#'reporter/patch-sw-safari-response-headers! report)
           (let [patched (slurp (io/file report "trace-viewer" "sw.bundle.js"))]
             ;; Original mutable pattern removed
-            (expect (not (str/includes? patched "_.headers.set")))
+            (expect (not (str/includes? patched "o.headers.append")))
             ;; New Response construction present
-            (expect (str/includes? patched "new Response(_.body"))
+            (expect (str/includes? patched "_a?new Response(o.body"))
             ;; CSP header included in new construction
-            (expect (str/includes? patched "Content-Security-Policy"))
-            ;; Ternary operator used
-            (expect (str/includes? patched "Fn?")))
+            (expect (str/includes? patched "\"upgrade-insecure-requests\"]])}):o}return fetch")))
           (finally
             (clean-dir! base)))))
 
     (it "is idempotent — does not double-patch"
       (let [base    (tmp-dir "safari-headers-idem-test")
             report  (io/file base "report")
-            content (str "return Fn&&_.headers.set(\"Content-Security-Policy\","
-                      "\"upgrade-insecure-requests\"),_")
+            content sw-csp-header-src
             _       (write-sw-bundle! report content)]
         (try
           (#'reporter/patch-sw-safari-response-headers! report)
@@ -453,28 +458,30 @@
 
   (describe "all patches applied together"
 
-    (it "applies all three Safari patches in sequence without conflict"
-      (let [base    (tmp-dir "safari-all-patches-test")
-            report  (io/file base "report")
-            ;; Content with both patchable patterns
-            content (str "if(!n)throw new Error(\"trace parameter is missing\");"
-                      "return Fn&&_.headers.set(\"Content-Security-Policy\","
-                      "\"upgrade-insecure-requests\"),_")
-            _       (write-sw-bundle! report content)]
+    ;; Regression: the bundled viewer was replaced (Playwright 1.65.2) and the
+    ;; literal-name patches silently stopped matching. Patch the real bundle.
+    (it "applies all three Safari patches to the bundled sw.bundle.js"
+      (let [base   (tmp-dir "safari-all-patches-test")
+            report (io/file base "report")]
         (try
-          ;; Apply all three patches in the same order as generate-html-report!
+          (expect (#'reporter/copy-trace-viewer! (io/file report "trace-viewer")))
+          (let [original (slurp (io/file report "trace-viewer" "sw.bundle.js"))]
+            (expect (re-find @#'reporter/sw-trace-param-re original))
+            (expect (re-find @#'reporter/sw-csp-header-re original)))
+          ;; Same order as generate-html-report!
           (#'reporter/patch-sw-safari-compat! report)
           (#'reporter/patch-sw-safari-transform-stream! report)
           (#'reporter/patch-sw-safari-response-headers! report)
           (let [patched (slurp (io/file report "trace-viewer" "sw.bundle.js"))]
             ;; Safari compat patch applied
-            (expect (str/includes? patched "n=$e.get(s)"))
+            (expect (re-find #"searchParams\.get\(`trace`\)\|\|[\w$]+\.get\(" patched))
+            (expect (nil? (re-find @#'reporter/sw-trace-param-re patched)))
             ;; TransformStream shim prepended
             (expect (str/starts-with? patched "(function(){"))
             (expect (str/includes? patched "Object.setPrototypeOf"))
             ;; Response headers patch applied
-            (expect (str/includes? patched "new Response(_.body"))
-            (expect (not (str/includes? patched "_.headers.set"))))
+            (expect (re-find #"\?new Response\([\w$]+\.body,\{status:" patched))
+            (expect (nil? (re-find @#'reporter/sw-csp-header-re patched))))
           (finally
             (clean-dir! base)))))))
 

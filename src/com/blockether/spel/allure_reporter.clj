@@ -507,6 +507,16 @@
         (when (not= content patched)
           (spit f patched))))))
 
+(def ^:private sw-trace-param-re
+  "The trace viewer Service Worker reads ?trace= from the client URL and
+   then caches it per client id. Groups: trace var, URL var, cache, client id."
+  #"let ([\w$]+)=([\w$]+)\.searchParams\.get\([\"`]trace[\"`]\);if\(!\1\)throw (?:new )?Error\([\"`]trace parameter is missing[\"`]\);([\w$]+)\.set\(([\w$]+),\1\)")
+
+(def ^:private sw-csp-header-re
+  "The trace viewer Service Worker adds an upgrade-insecure-requests CSP to
+   a built snapshot Response. Groups: https flag, response var."
+  #"([\w$]+)&&([\w$]+)\.headers\.(?:set|append)\([\"`]Content-Security-Policy[\"`],[\"`]upgrade-insecure-requests[\"`]\),\2(?![\w$])")
+
 (defn- patch-sw-safari-compat!
   "Patch the trace viewer Service Worker to fix Safari iframe compatibility.
 
@@ -517,20 +527,24 @@
    'trace parameter is missing' when it's absent.
 
    The fix: when searchParams lacks ?trace=, fall back to the cached
-   clientId→traceUrl map ($e) that was populated by an earlier /contexts
-   request (which DOES have ?trace= in the request URL)."
+   clientId→traceUrl map that was populated by an earlier /contexts
+   request (which DOES have ?trace= in the request URL).
+
+   Matches the code shape, not minified names, so a viewer update keeps
+   the patch:  let r=t.searchParams.get(`trace`);if(!r)throw Error(`trace
+   parameter is missing`);ga.set(e,r)"
   [^File report]
   (let [sw (io/file report "trace-viewer" "sw.bundle.js")]
     (when (.isFile sw)
-      (let [content (slurp sw)]
-        ;; Guard: skip if already patched (replacement contains the search
-        ;; pattern as a substring, so str/replace would re-match).
-        (when-not (str/includes? content "n=$e.get(s)")
-          (let [patched (str/replace content
-                          "if(!n)throw new Error(\"trace parameter is missing\")"
-                          "if(!n){n=$e.get(s);if(!n)throw new Error(\"trace parameter is missing\")}")]
-            (when (not= content patched)
-              (spit sw patched))))))))
+      (let [content (slurp sw)
+            patched (str/replace content sw-trace-param-re
+                      (fn [[_ trace-var url-var cache-var client-var]]
+                        (str "let " trace-var "=" url-var ".searchParams.get(`trace`)||"
+                          cache-var ".get(" client-var ");"
+                          "if(!" trace-var ")throw Error(`trace parameter is missing`);"
+                          cache-var ".set(" client-var "," trace-var ")")))]
+        (when (not= content patched)
+          (spit sw patched))))))
 
 (defn- patch-sw-safari-transform-stream!
   "Patch the trace viewer Service Worker to fix Safari TransformStream
@@ -631,17 +645,18 @@
   (let [sw (io/file report "trace-viewer" "sw.bundle.js")]
     (when (.isFile sw)
       (let [content (slurp sw)
-            ;; Original (minified):
-            ;;   return Fn&&_.headers.set("Content-Security-Policy","upgrade-insecure-requests"),_
+            ;; Original (minified, names change per build):
+            ;;   return _a&&o.headers.append(`Content-Security-Policy`,`upgrade-insecure-requests`),o
             ;; Patched:
-            ;;   return Fn?new Response(_.body,{status:_.status,statusText:_.statusText,
-            ;;     headers:[..._.headers.entries()].concat([["Content-Security-Policy",
-            ;;     "upgrade-insecure-requests"]])}):_
-            patched (str/replace content
-                      "Fn&&_.headers.set(\"Content-Security-Policy\",\"upgrade-insecure-requests\"),_"
-                      (str "Fn?new Response(_.body,{status:_.status,statusText:_.statusText,"
-                        "headers:[..._.headers.entries()].concat([[\"Content-Security-Policy\","
-                        "\"upgrade-insecure-requests\"]])}):_"))]
+            ;;   return _a?new Response(o.body,{status:o.status,statusText:o.statusText,
+            ;;     headers:[...o.headers.entries()].concat([["Content-Security-Policy",
+            ;;     "upgrade-insecure-requests"]])}):o
+            patched (str/replace content sw-csp-header-re
+                      (fn [[_ https-var res]]
+                        (str https-var "?new Response(" res ".body,{status:" res ".status,"
+                          "statusText:" res ".statusText,"
+                          "headers:[..." res ".headers.entries()].concat([[\"Content-Security-Policy\","
+                          "\"upgrade-insecure-requests\"]])}):" res)))]
         (when (not= content patched)
           (spit sw patched))))))
 
