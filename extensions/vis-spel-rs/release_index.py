@@ -32,7 +32,7 @@ for target in TARGETS:
         )
     )
 index = dict(
-    name=manifest["name"],
+    id=manifest["name"],
     version=manifest["version"],
     protocol=manifest["implementations"]["native"]["protocol"],
     packages=packages,

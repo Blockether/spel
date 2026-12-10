@@ -4,11 +4,12 @@ mod browser;
 mod catalog;
 mod cli;
 mod install;
+mod migrate;
 mod state;
 
 use std::{
     cell::RefCell,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, LazyLock,
         atomic::{AtomicBool, Ordering},
@@ -124,7 +125,24 @@ fn declaration_rows() -> &'static [Value] {
 
 struct SpelTool {
     row: &'static Value,
-    state: State,
+    state: Option<State>,
+}
+
+impl SpelTool {
+    async fn state(&self, cx: &CallContext) -> vis_extension::Result<State> {
+        if let Some(state) = &self.state {
+            return Ok(state.clone());
+        }
+        let programs = std::env::var("VIS_EXTENSION_EXECUTABLES").unwrap_or_default();
+        let executable = serde_json::from_str::<Value>(&programs)
+            .ok()
+            .and_then(|value| value["spel"].as_str().map(PathBuf::from))
+            .filter(|path| path.is_absolute())
+            .ok_or_else(|| {
+                Fault::spel("Reinstall vis-spel with a reviewed host Spel executable on PATH.")
+            })?;
+        Ok(State(cx.state_dir().await?.join("spel"), Some(executable)))
+    }
 }
 
 impl Tool for SpelTool {
@@ -142,7 +160,7 @@ impl Tool for SpelTool {
             activity::start(context, self.row).await;
             let name = args["name"].as_str().map(str::to_owned);
             let result = if method == "batch" {
-                batch::call(context, self.state.clone(), args)
+                batch::call(context, self.state(context).await?, args)
                     .await
                     .and_then(vis_extension::encode_result)
             } else if method == "help" {
@@ -155,7 +173,7 @@ impl Tool for SpelTool {
                     .get("session_id")
                     .and_then(Value::as_str)
                     .map(str::to_owned);
-                let state = self.state.clone();
+                let state = self.state(context).await?;
                 blocking(context, move || {
                     dispatch(state, method, &args, caller.as_deref())
                 })
@@ -255,7 +273,7 @@ fn normalize_arguments(row: &Value, arguments: Value) -> Result<Value> {
     Ok(Value::Object(result))
 }
 
-fn extension(state: State) -> Extension {
+fn extension(state: Option<State>) -> Extension {
     declaration_rows().iter().fold(
         Extension::new().prompt(include_str!("prompt.txt")),
         |extension, row| {
@@ -272,8 +290,20 @@ fn metadata() -> vis_extension::Result<Value> {
 }
 
 fn main() -> vis_extension::Result<()> {
-    let home = std::env::home_dir().ok_or(Error::Protocol("Spel needs a home directory."))?;
-    let extension = extension(State(home.join(".vis/spel")));
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|arg| arg == "migrate-legacy") {
+        let state = args
+            .next()
+            .filter(|_| args.next().is_none())
+            .ok_or(Error::Protocol(
+                "Usage: vis-spel migrate-legacy <package-state-directory>",
+            ))?;
+        let home = std::env::home_dir().ok_or(Error::Protocol("Spel needs a home directory."))?;
+        migrate::legacy(&home.join(".vis/spel"), Path::new(&state))
+            .map_err(|error| Error::Declaration(error.message))?;
+        return Ok(());
+    }
+    let extension = extension(None);
     if manifest::command(&extension, metadata()?, Path::new("vis-extension.json"))? {
         return Ok(());
     }

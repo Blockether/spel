@@ -273,6 +273,12 @@
       "type": "object"
     }
   },
+  "executables": [
+    {"name": "spel", "reason": "Run the reviewed Spel CLI for browser sessions."}
+  ],
+  "grants": [
+    {"path": "${root}", "mode": "read", "reason": "Open local pages and upload files from the session root."}
+  ],
   "implementations": {
     "native": {
       "entry": "bin/vis-spel",

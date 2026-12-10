@@ -91,11 +91,25 @@ async fn call_host(host: &mut Host, method: &str, args: Value, caller: &str) -> 
 
 #[test]
 fn manifest_matches_all_legacy_methods_and_schema_refs() {
-    let ext = extension(State("no-state".into()));
+    let ext = extension(Some(State("no-state".into(), None)));
     let generated = manifest::declaration(&ext, metadata().unwrap()).unwrap();
     let stored: Value = serde_json::from_str(include_str!("../vis-extension.json")).unwrap();
-    let source: Value =
+    let mut source: Value =
         serde_json::from_str(include_str!("../../vis-spel/vis-extension.json")).unwrap();
+    // Native callers use an explicitly reviewed host binary instead of a managed download.
+    for (native, legacy) in generated["groups"][0]["methods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(source["groups"][0]["methods"].as_array_mut().unwrap())
+    {
+        if matches!(
+            native["id"].as_str(),
+            Some("install" | "installed" | "reserve")
+        ) {
+            legacy["doc"] = native["doc"].clone();
+        }
+    }
     assert_eq!(generated, stored);
     for key in [
         "groups",
@@ -126,7 +140,7 @@ fn manifest_matches_all_legacy_methods_and_schema_refs() {
 #[test]
 fn discovery_requires_no_home_and_returns_complete_catalog() {
     let base = tempfile::tempdir().unwrap();
-    let state = State(base.path().join("not-created"));
+    let state = State(base.path().join("not-created"), None);
     let listing = invoke(&state, "help", json!({}), None).unwrap();
     let namespaces = invoke(&state, "spec", json!({}), None).unwrap();
     let tools = namespaces[0]["members"].as_array().unwrap();
@@ -164,7 +178,7 @@ fn discovery_requires_no_home_and_returns_complete_catalog() {
 #[test]
 fn concurrent_profile_reservations_exclude_each_other() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().to_owned());
+    let state = State(root.path().to_owned(), None);
     pin(&state, &fake_binary(root.path()), fixture("version"));
     state.prepare_profile("profile").unwrap();
     let barrier = std::sync::Barrier::new(2);
@@ -182,7 +196,7 @@ fn concurrent_profile_reservations_exclude_each_other() {
 #[test]
 fn legacy_database_rows_remain_visible_and_pinned() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().to_owned());
+    let state = State(root.path().to_owned(), None);
     let id = "123456789012345678901234567890ab";
     let connection = rusqlite::Connection::open(root.path().join("sessions.sqlite3")).unwrap();
     connection.execute_batch("CREATE TABLE reservations (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, label TEXT UNIQUE NOT NULL, executable TEXT NOT NULL, browser TEXT NOT NULL, headed INTEGER NOT NULL, cdp TEXT, started INTEGER NOT NULL DEFAULT 0); CREATE TABLE shares (reservation TEXT NOT NULL, session TEXT NOT NULL, PRIMARY KEY (reservation, session)); INSERT INTO shares VALUES ('gone','old-share');").unwrap();
@@ -211,7 +225,7 @@ fn legacy_database_rows_remain_visible_and_pinned() {
 #[test]
 fn command_policy_protects_global_flags_and_rejects_bad_endpoints() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().join("not-created"));
+    let state = State(root.path().join("not-created"), None);
     for flag in [
         "--all-sessions",
         "--profile=personal",
@@ -248,7 +262,7 @@ fn command_policy_protects_global_flags_and_rejects_bad_endpoints() {
 #[test]
 fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().to_owned());
+    let state = State(root.path().to_owned(), None);
     let owner = fixture("caller");
     let target = fixture("target");
     assert_eq!(
@@ -420,9 +434,9 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
 #[test]
 fn fake_host_calls_group_and_replays_fixture_batch() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().to_owned());
+    let state = State(root.path().to_owned(), None);
     pin(&state, &fake_binary(root.path()), fixture("version"));
-    let ext = extension(state);
+    let ext = extension(Some(state));
     let declaration = manifest::declaration(&ext, metadata().unwrap()).unwrap();
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(with_worker(ext,Duration::from_secs(8),async move |mut host| {
         host.hello().await.unwrap();
@@ -449,7 +463,7 @@ fn fake_host_calls_group_and_replays_fixture_batch() {
 #[ignore = "requires official Spel CLI and installed Chromium"]
 fn native_chromium_dom_roundtrip() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().to_owned());
+    let state = State(root.path().to_owned(), None);
     let binary = std::env::var_os("SPEL_TEST_BINARY").expect("set SPEL_TEST_BINARY");
     let binary = Path::new(&binary);
     let output = cli::execute(binary, &cli::words(&["version"]), None, 10.0).unwrap();
@@ -494,9 +508,9 @@ fn native_chromium_dom_roundtrip() {
 #[test]
 fn batch_masks_secrets_and_pause_stops_without_a_native_call() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().to_owned());
+    let state = State(root.path().to_owned(), None);
     pin(&state, &fake_binary(root.path()), fixture("version"));
-    let ext = extension(state);
+    let ext = extension(Some(state));
     let declaration = manifest::declaration(&ext, metadata().unwrap()).unwrap();
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(with_worker(ext,Duration::from_secs(8),async move |mut host| {
         host.hello().await.unwrap();
@@ -594,4 +608,21 @@ else:
         .unwrap();
     assert!(large.message.contains("exceeded 4 MiB"));
     assert_eq!(fs::read_to_string(marker).unwrap(), "ran\nran\n");
+}
+
+#[test]
+fn reviewed_host_spel_wins_over_the_managed_pin() {
+    let root = tempfile::tempdir().unwrap();
+    let host = fake_binary(root.path());
+    let state = State(root.path().to_owned(), Some(host.clone()));
+    pin(&state, Path::new("/not-reviewed"), "0.9.33");
+    let installed = invoke(&state, "installed", json!({}), None).unwrap();
+    assert_eq!(installed["executable"], host.to_str().unwrap());
+    assert_eq!(installed["version"], "0.9.58");
+    let reservation = invoke(&state, "reserve", json!({}), None).unwrap();
+    let id = reservation["id"].as_str().unwrap();
+    assert_eq!(state.reservation(id).unwrap().executable, host);
+    let changed = State(state.0.clone(), Some(root.path().join("different")));
+    assert!(changed.reservation(id).is_err());
+    assert!(invoke(&state, "install", json!({}), None).is_err());
 }

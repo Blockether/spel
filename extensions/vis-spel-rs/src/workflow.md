@@ -4,8 +4,8 @@
 
 Find tools with `apropos(r"^spel\.")`. Use `doc(name)` for a tool contract and
 `spel.help()` for the tool list. Check `spel.installed()` before you start.
-Install only on request. The installer verifies the official binary and can
-install browsers. Help does not install anything or need a reservation.
+Set up Spel and its browsers outside Vis. Reinstall this extension after a host
+Spel upgrade so Vis reviews the new binary. Help needs no reservation.
 
 ## Reserve a browser
 

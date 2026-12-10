@@ -250,6 +250,11 @@ fn download(home: &Path, text: &str) -> Result<PathBuf> {
 }
 
 pub fn install(state: &State, version: &str, browsers: bool) -> Result<Installation> {
+    if state.1.is_some() {
+        return Err(Fault::spel(
+            "Install Spel and its browsers outside Vis, then reinstall vis-spel to review the executable.",
+        ));
+    }
     let binary = download(&state.0, version)?;
     let output = cli::execute(&binary, &cli::words(&["version"]), None, 60.0)?;
     if output.code != 0 || output.text.trim() != format!("spel {version}") {

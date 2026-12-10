@@ -10,7 +10,7 @@ use std::{
 use uuid::Uuid;
 
 #[derive(Clone)]
-pub struct State(pub PathBuf);
+pub struct State(pub PathBuf, pub Option<PathBuf>);
 
 #[derive(Serialize)]
 pub struct Installation {
@@ -145,6 +145,24 @@ impl State {
     }
 
     pub fn installation(&self, check: bool) -> Result<Option<Installation>> {
+        if let Some(executable) = &self.1 {
+            let output = cli::execute(executable, &cli::words(&["version"]), None, 10.0)?;
+            let version = output
+                .text
+                .trim()
+                .strip_prefix("spel ")
+                .filter(|text| {
+                    output.code == 0 && install::version(text).is_some_and(|v| v >= [0, 9, 33])
+                })
+                .ok_or_else(|| {
+                    Fault::spel("The reviewed executable must report Spel 0.9.33 or later.")
+                })?;
+            return Ok(Some(Installation {
+                version: version.into(),
+                executable: executable.clone(),
+                browsers_installed: check && install::chromium_installed(executable)?,
+            }));
+        }
         let mut value = self
             .db(|db| {
                 Ok(db
@@ -312,7 +330,13 @@ impl State {
     }
 
     pub fn reservation(&self, id: &str) -> Result<Reservation> {
-        self.db(|db| reservation(db, id))
+        let row = self.db(|db| reservation(db, id))?;
+        if !self.approved(&row) {
+            return Err(Fault::spel(
+                "The reservation pins a different Spel executable. Use a new reservation.",
+            ));
+        }
+        Ok(row)
     }
 
     pub fn transfer(&self, id: &str, target: &str, action: &str) -> Result<Value> {
@@ -350,6 +374,12 @@ impl State {
         })
     }
 
+    fn approved(&self, row: &Reservation) -> bool {
+        self.1
+            .as_ref()
+            .is_none_or(|approved| *approved == row.executable)
+    }
+
     pub fn list(&self, args: &Value, caller: Option<&str>, readiness: bool) -> Result<Value> {
         let profile = args["profile"]
             .as_str()
@@ -361,7 +391,7 @@ impl State {
                 .map(|row| { let row = row?; let shared = shares(db, &row.id)?; Ok((row, shared)) }).collect::<Result<Vec<_>>>()
         })?;
         Ok(Value::Array(rows.into_iter().map(|(row, shared)| {
-            let (status, reason) = row.status();
+            let (status, reason) = if self.approved(&row) { row.status() } else { ("stopped", Some("Spel executable changed")) };
             if readiness {
                 return json!({"label":row.label,"browser":row.browser,"profile":row.profile_name(),"status":status,"stop_reason":reason,
                     "headed":row.headed,"cdp":row.cdp.is_some(),"channel":row.channel,"undetected":row.undetected});
