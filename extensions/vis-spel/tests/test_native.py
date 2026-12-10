@@ -531,11 +531,10 @@ def test_reservation_survives_idle_shutdown_and_reports_current_browser(tmp_path
         assert client.reservations()[0].status == "running"
         client.sci(lease.id, "(spel/set-session-idle-timeout! 500)")
         deadline = time.monotonic() + 15
-        while time.monotonic() < deadline:
-            row = client.reservations()[0]
-            if row.stop_reason == "idle_timeout":
-                break
+        row = client.reservations()[0]
+        while row.stop_reason != "idle_timeout" and time.monotonic() < deadline:
             time.sleep(0.25)
+            row = client.reservations()[0]
         assert (row.status, row.stop_reason) == ("stopped", "idle_timeout")
         client.open(lease.id, "about:blank")
         assert client.reservations()[0].status == "running"
