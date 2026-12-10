@@ -87,6 +87,19 @@
           (conflict label profile path caller))
         {:id id :name name :label label}))))
 
+(defn- reservation-state [{:keys [started executable name]}]
+  (if-not (state/flag? started)
+    {:status "reserved" :stop-reason nil}
+    (let [report (try
+                   (let [[_ out _] (native/execute executable ["--session" name "--json" "health"] {:timeout 8})]
+                     (json/parse-string-strict out true))
+                   (catch Exception _ nil))
+          connected (get-in report [:browser :connected])
+          down? (contains? #{"down" "stale" "stopped"} (:status report))]
+      {:status (cond down? "stopped" (true? connected) "running" (false? connected) "stopped" :else "unknown")
+       :stop-reason (when (and down? (string? (:last_exit report))
+                            (str/starts-with? (:last_exit report) "session idle timeout")) "idle_timeout")})))
+
 (defn reservations [{:keys [label profile]}]
   (let [caller (state/caller)
         filters (cond-> ["1=1"] label (conj (sql "label=%s" label))
@@ -94,9 +107,9 @@
         rows (state/query (str "SELECT *, " shares-column " FROM reservations WHERE " (str/join " AND " filters) " ORDER BY label;"))]
     (mapv (fn [{:keys [label browser profile started created owner id] :as row}]
             (let [people (shared row) owned (= caller owner)]
-              {:label label :browser browser :profile (basename profile) :started (state/flag? started)
+              (merge (reservation-state row) {:label label :browser browser :profile (basename profile) :started (state/flag? started)
                :created created :owner owner :is-owned owned :shared people
-               :id (when (or owned (nil? owner) (some #{caller} people)) id)})) rows)))
+               :id (when (or owned (nil? owner) (some #{caller} people)) id)}))) rows)))
 
 (defn hand-over [session to]
   (let [target (state/session-id to) row (state/reservation session)]
@@ -225,11 +238,11 @@
   (if session
     (native/run-command! session ["health"] {:diagnostic true})
     (let [{:keys [version browsers-installed] :as installation} (installed)
-          rows (state/query "SELECT label,browser,headed,cdp,profile,channel,undetected,started FROM reservations ORDER BY label;")]
+          rows (state/query "SELECT name,executable,label,browser,headed,cdp,profile,channel,undetected,started FROM reservations ORDER BY label;")]
       (native/result "" "health"
         {:status (if installation "ok" "not_installed") :version version :browsers-installed browsers-installed
          :reservations (mapv (fn [row]
-                               (-> row (update :headed state/flag?) (update :undetected state/flag?)
+                               (-> row (merge (reservation-state row)) (dissoc :name :executable) (update :headed state/flag?) (update :undetected state/flag?)
                                  (update :started state/flag?) (update :cdp some?) (update :profile basename))) rows)} ""))))
 
 (defn cancel [session command-id]

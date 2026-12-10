@@ -221,7 +221,7 @@
             }
           },
           {
-            "doc": "Inspect one reserved daemon, or Spel itself when no session is given.\n\nWith a reservation id, returns the daemon status and in-flight command IDs,\nwithout starting or restarting the daemon. Without one, returns status ok or\nnot_installed, the managed version and active reservations by label, never their\nids. The result session is then empty, and no browser or daemon is touched. A\nstopped or degraded status is returned as data, not disguised as healthy.",
+            "doc": "Inspect one reserved daemon, or Spel itself when no session is given.\n\nWith a reservation id, returns the daemon status and in-flight command IDs,\nwithout starting or restarting the daemon. Without one, returns status ok or\nnot_installed, the managed version and reservations and current browser states by label, never their\nids. The result session is then empty, and the read-only health probe never starts a daemon. A\nstopped or degraded status is returned as data, not disguised as healthy.",
             "id": "health",
             "parameters": [
               {
@@ -588,6 +588,19 @@
                   },
                   "started": {
                     "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "stop_reason": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -595,6 +608,8 @@
                   "browser",
                   "profile",
                   "started",
+                  "status",
+                  "stop_reason",
                   "created",
                   "owner",
                   "is_owned",

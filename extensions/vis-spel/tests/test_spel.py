@@ -876,7 +876,13 @@ def test_health_without_session_reports_spel_and_reservations_without_ids(
     signin = spel.reserve("sign-in", profile="work", headed=True)
     spel.open(checkout.id, "about:blank")
     monkeypatch.setattr(
-        vis_spel, "_execute", lambda *a, **k: pytest.fail("health() ran Spel")
+        vis_spel,
+        "_execute",
+        lambda *a, **k: (
+            1,
+            json.dumps({"status": "down", "last_exit": "session idle timeout (15m)"}),
+            "",
+        ),
     )
     result = spel.health()
     assert (result.session, result.action) == ("", "health")
@@ -893,6 +899,8 @@ def test_health_without_session_reports_spel_and_reservations_without_ids(
             "channel": None,
             "undetected": False,
             "started": True,
+            "status": "stopped",
+            "stop_reason": "idle_timeout",
         },
         {
             "label": "sign-in",
@@ -903,6 +911,8 @@ def test_health_without_session_reports_spel_and_reservations_without_ids(
             "channel": None,
             "undetected": False,
             "started": False,
+            "status": "reserved",
+            "stop_reason": None,
         },
     ]
     text = json.dumps(result.data)

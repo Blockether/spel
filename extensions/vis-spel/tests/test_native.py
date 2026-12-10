@@ -508,3 +508,37 @@ def test_native_upgrade_and_rollback_preserve_live_sessions(tmp_path):
     finally:
         for lease in reversed(leases):
             client.release(lease.id)
+
+
+def test_reservation_survives_idle_shutdown_and_reports_current_browser(tmp_path):
+    binary = os.environ.get("SPEL_TEST_BINARY")
+    if not binary:
+        installed = Spel().installed()
+        assert installed is not None
+        binary = installed.executable
+    code, version, _ = _execute(binary, ["version"])
+    assert code == 0
+    client = Spel(tmp_path)
+    with client._db() as db:
+        db.execute(
+            "INSERT INTO installation VALUES (1, ?, ?, 1)",
+            (version.strip().removeprefix("spel "), binary),
+        )
+    lease = client.reserve()
+    try:
+        assert client.reservations()[0].status == "reserved"
+        client.open(lease.id, "about:blank")
+        assert client.reservations()[0].status == "running"
+        client.sci(lease.id, "(spel/set-session-idle-timeout! 500)")
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            row = client.reservations()[0]
+            if row.stop_reason == "idle_timeout":
+                break
+            time.sleep(0.25)
+        assert (row.status, row.stop_reason) == ("stopped", "idle_timeout")
+        client.open(lease.id, "about:blank")
+        assert client.reservations()[0].status == "running"
+    finally:
+        client.release(lease.id)
+    assert client.reservations() == ()

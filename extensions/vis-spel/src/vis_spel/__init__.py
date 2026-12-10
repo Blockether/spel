@@ -58,7 +58,15 @@ class ReservationStatus:
     label: str
     browser: str
     profile: Annotated[str | None, "Managed profile name, or None."]
-    started: Annotated[bool, "True after the first browser operation."]
+    started: Annotated[
+        bool, "Historical flag set when the first browser operation is attempted."
+    ]
+    status: Annotated[
+        str, "Current browser state: reserved, running, stopped or unknown."
+    ]
+    stop_reason: Annotated[
+        str | None, "idle_timeout after confirmed idle shutdown, otherwise None."
+    ]
     created: Annotated[int | None, "Unix time of the reservation, or None if unknown."]
     owner: Annotated[
         str | None,
@@ -268,6 +276,29 @@ def _execute(
             stream.seek(0)
             outputs.append(stream.read().decode("utf-8", errors="replace"))
         return process.returncode, *outputs
+
+
+def _reservation_state(row):
+    if not row["started"]:
+        return "reserved", None
+    try:
+        _, output, _ = _execute(
+            row["executable"], ["--session", row["name"], "--json", "health"], timeout=8
+        )
+        report = json.loads(output)
+        if isinstance(report, dict):
+            if report.get("status") in ("down", "stale", "stopped"):
+                reason = report.get("last_exit")
+                idle = isinstance(reason, str) and reason.startswith(
+                    "session idle timeout"
+                )
+                return "stopped", "idle_timeout" if idle else None
+            browser = report.get("browser")
+            if isinstance(browser, dict) and isinstance(browser.get("connected"), bool):
+                return ("running" if browser["connected"] else "stopped"), None
+    except (OSError, ValueError, SpelError):
+        pass
+    return "unknown", None
 
 
 def _ask_secrets(labels: dict[str, str]) -> dict[str, str]:
@@ -901,6 +932,8 @@ class Spel:
                 browser=row["browser"],
                 profile=Path(row["profile"]).name if row["profile"] else None,
                 started=bool(row["started"]),
+                status=status,
+                stop_reason=reason,
                 created=row["created"],
                 owner=row["owner"],
                 is_owned=caller is not None and row["owner"] == caller,
@@ -914,6 +947,7 @@ class Spel:
                 else None,
             )
             for row in rows
+            for status, reason in [_reservation_state(row)]
         )
 
     def hand_over(self, session: str, to: str) -> Reservation:
@@ -1665,7 +1699,7 @@ class Spel:
         installation = self.installed()
         with self._db() as db:
             rows = db.execute(
-                "SELECT label, browser, headed, cdp, profile, channel, undetected, started FROM reservations ORDER BY label"
+                "SELECT name, executable, label, browser, headed, cdp, profile, channel, undetected, started FROM reservations ORDER BY label"
             ).fetchall()
         return BrowserResult(
             "",
@@ -1688,8 +1722,11 @@ class Spel:
                         "channel": row["channel"],
                         "undetected": bool(row["undetected"]),
                         "started": bool(row["started"]),
+                        "status": status,
+                        "stop_reason": reason,
                     }
                     for row in rows
+                    for status, reason in [_reservation_state(row)]
                 ],
             },
         )
@@ -1699,8 +1736,8 @@ class Spel:
 
         With a reservation id, returns the daemon status and in-flight command IDs,
         without starting or restarting the daemon. Without one, returns status ok or
-        not_installed, the managed version and active reservations by label, never their
-        ids. The result session is then empty, and no browser or daemon is touched. A
+        not_installed, the managed version and reservations and current browser states by label, never their
+        ids. The result session is then empty, and the read-only health probe never starts a daemon. A
         stopped or degraded status is returned as data, not disguised as healthy.
         """
         if session is None:
@@ -1789,7 +1826,7 @@ def _presentation(label):
                     vis.activity.ActivityText(
                         "\n".join(
                             f"{item.label}  profile {item.profile or '-'}  "
-                            f"{'started' if item.started else 'not started'}  "
+                            f"{item.status}  "
                             f"{'this session' if item.is_owned else item.owner or 'no owner'}"
                             f"{f'  shared with {len(item.shared)}' if item.shared else ''}"
                             for item in result
