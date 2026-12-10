@@ -5,5 +5,5 @@
  ;; `driver/package/**` layout as com.microsoft.playwright/driver.
  ;; Keep :version on the Playwright Java minor line in deps.edn.
  :package   "patchright-core"
- :version   "1.64.3"
- :integrity "sha512-AikBjQ6CcsEtk7pJGlZ7ITxIInVd0a8HWPtuGjx2Y0Ogb88sj1wqICiYFz4du6fbaLQStLNEnWCmYm5uODsEzQ=="}
+ :version   "1.65.2"
+ :integrity "sha512-HLP23ixH2hq5QMzW/P9qDDtng2Pd9WgA7gDuVec/uMhK20dwMsmiM8Pf4WejsfxI1bXpIBE4YDGQxd+w7+z5qA=="}
