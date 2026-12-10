@@ -1306,6 +1306,7 @@
   {:arglists '([doc & body]
                [doc attr-map? & body])}
   [doc & body]
+  (assert (pos? (count body)) (str "Must provide body for " (pr-str doc)))
   (let [[attr-map body] (if (map? (first body))
                           [(first body) (rest body)]
                           [nil body])

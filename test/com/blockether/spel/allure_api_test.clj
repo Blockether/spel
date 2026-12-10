@@ -19,6 +19,16 @@
    [com.blockether.spel.test-server
     :refer [*test-server-url* with-test-server]]))
 
+(defdescribe it-macro-test
+  "Tests for the allure/it macro"
+
+  (it "refuses a test case without a body, as lazytest does"
+    (let [ex (try (macroexpand-1 '(com.blockether.spel.allure/it "no body"))
+                  (catch Throwable e e))]
+      (expect (instance? Throwable ex))
+      (expect (str/includes? (str (ex-message ex) (some-> ex ex-cause ex-message))
+                "Must provide body")))))
+
 ;; =============================================================================
 ;; Metadata and Steps (no browser needed)
 ;; =============================================================================
