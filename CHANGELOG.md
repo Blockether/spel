@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.9.60] - 2026-12-10
+
+### Changed
+- fix(allure): refuse it without a body
+- fix(report): write the measured test duration
+- fix(report): open 1.65 traces in both reports
+- build(deps): bump Playwright Java to 1.65.2
+- fix(extension): register async Spel tools
+- feat(vis-spel): remove started from reservation results in 0.4.0
+- fix(vis-spel): default to passive health checks in Spel 0.9.59
+- test(vis-spel): read reservation state before polling
+- fix(vis-spel): report current browser state for reservations
+
+
 ## [v0.9.59] - 2026-12-09
 
 ### Changed
@@ -2150,7 +2164,7 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 - Allure test reporting integration
 - OpenCode agent scaffolding via init-agents
 
-[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.59...HEAD
+[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.60...HEAD
 [v0.5.0]: https://github.com/Blockether/spel/compare/v0.4.2...v0.5.0
 [v0.4.2]: https://github.com/Blockether/spel/compare/v0.4.1...v0.4.2
 [v0.4.1]: https://github.com/Blockether/spel/compare/v0.4.0...v0.4.1
@@ -2264,3 +2278,4 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 [v0.9.57]: https://github.com/Blockether/spel/releases/tag/v0.9.57
 [v0.9.58]: https://github.com/Blockether/spel/releases/tag/v0.9.58
 [v0.9.59]: https://github.com/Blockether/spel/releases/tag/v0.9.59
+[v0.9.60]: https://github.com/Blockether/spel/releases/tag/v0.9.60
