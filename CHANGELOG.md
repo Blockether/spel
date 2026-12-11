@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.9.61] - 2026-12-11
+
+### Changed
+- test(cli): give the CDP fixture its home through HOME
+- fix(cli): honor HOME and TMPDIR for paths
+- chore(vis-spel): bump to 0.5.2
+- fix(vis-spel): name the missing Chromium library
+- fix(vis-spel): name spel.install for a missing browser
+- fix(vis-spel): install browsers in the private home
+- feat(vis-spel): ship only the Rust extension
+- fix(vis-spel): use reviewed native package state and CLI
+- feat(vis-spel): add native Rust extension worker
+
+
 ### Fixed
 - Honor HOME and TMPDIR: the native CLI and its daemon keep driver cache, config, vault, logs and sockets under them.
 
@@ -2170,7 +2184,7 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 - Allure test reporting integration
 - OpenCode agent scaffolding via init-agents
 
-[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.60...HEAD
+[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.61...HEAD
 [v0.5.0]: https://github.com/Blockether/spel/compare/v0.4.2...v0.5.0
 [v0.4.2]: https://github.com/Blockether/spel/compare/v0.4.1...v0.4.2
 [v0.4.1]: https://github.com/Blockether/spel/compare/v0.4.0...v0.4.1
@@ -2285,3 +2299,4 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 [v0.9.58]: https://github.com/Blockether/spel/releases/tag/v0.9.58
 [v0.9.59]: https://github.com/Blockether/spel/releases/tag/v0.9.59
 [v0.9.60]: https://github.com/Blockether/spel/releases/tag/v0.9.60
+[v0.9.61]: https://github.com/Blockether/spel/releases/tag/v0.9.61
