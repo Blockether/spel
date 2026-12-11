@@ -1,1 +1,0 @@
-2026-12-10T13:24:07.031Z WARN  [spel] the tab spel was driving (t8) was closed outside the daemon — opened a fresh one (t10)
