@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Honor HOME and TMPDIR: the native CLI and its daemon keep driver cache, config, vault, logs and sockets under them.
+
 ### Changed
 - Ship the Vis extension only as a native Rust package. Vis runs the reviewed Spel CLI on the host.
 

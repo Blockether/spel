@@ -4175,6 +4175,8 @@
                        :os-name   os-name
                        :node-path node-path}
                       args))]
+    ;; The daemon maps these back at start, so it uses this process's paths.
+    (.putAll (.environment pb) (platform/path-env))
     (.redirectOutput pb
       (ProcessBuilder$Redirect/appendTo
         (java.io.File. (.toString (log/log-file-path session)))))

@@ -29,6 +29,7 @@
    [com.blockether.spel.daemon :as daemon]
    [com.blockether.spel.driver :as driver]
    [com.blockether.spel.init-agents :as init-agents]
+   [com.blockether.spel.platform :as platform]
    [com.blockether.spel.sci-env :as sci-env]
    [com.blockether.spel.search :as search]
    [com.blockether.spel.stitch :as stitch])
@@ -1253,6 +1254,8 @@
    apply across all modes. For eval-sci mode, --timeout sets Playwright's
    default action timeout. For CLI mode, flags pass through to cli.clj."
   [& raw-args]
+  ;; Before anything reads a path: honor a caller's private HOME and TMPDIR.
+  (platform/apply-env-paths!)
   (let [args      (normalize-args raw-args)
         global    (parse-global-flags args)
         cmd-args  (:command-args global)

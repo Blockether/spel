@@ -4,6 +4,11 @@
   (:require
    [clojure.string :as str]
    [com.blockether.spel.allure :refer [defdescribe it expect]]
+   [com.blockether.spel.config]
+   [com.blockether.spel.daemon :as daemon]
+   [com.blockether.spel.driver]
+   [com.blockether.spel.logging :as log]
+   [com.blockether.spel.vault]
    [com.blockether.spel.platform :as sut])
   (:import
    [java.lang ProcessHandle]))
@@ -50,3 +55,44 @@
           (finally
             (run! (fn [^ProcessHandle ph] (.destroyForcibly ph)) descendants)
             (.destroyForcibly proc)))))))
+
+(defdescribe env-path-properties-test
+  (it "maps HOME to user.home and TMPDIR to java.io.tmpdir"
+    (expect (= {"user.home" "/p/home" "java.io.tmpdir" "/p/tmp"}
+              (sut/env-path-properties {"HOME" "/p/home" "TMPDIR" "/p/tmp"}))))
+
+  (it "strips trailing slashes from TMPDIR but keeps the root"
+    (expect (= {"java.io.tmpdir" "/p/tmp"} (sut/env-path-properties {"TMPDIR" "/p/tmp//"})))
+    (expect (= {"java.io.tmpdir" "/"} (sut/env-path-properties {"TMPDIR" "/"}))))
+
+  (it "skips missing and empty values"
+    (expect (= {} (sut/env-path-properties {})))
+    (expect (= {} (sut/env-path-properties {"HOME" "" "TMPDIR" ""}))))
+
+  (it "gives a child the paths of this process, also when they differ from the environment"
+    (expect (= {"user.home"      (System/getProperty "user.home")
+                "java.io.tmpdir" (str/replace (System/getProperty "java.io.tmpdir") #"(?<=.)/+$" "")}
+              (sut/env-path-properties (sut/path-env))))))
+
+(defn- with-properties
+  "Calls `f` with the system properties of `props` set, then restores them."
+  [props f]
+  (let [old (into {} (map (fn [k] [k (System/getProperty k)])) (keys props))]
+    (try
+      (doseq [[k v] props] (System/setProperty k v))
+      (f)
+      (finally
+        (doseq [[k v] old]
+          (if v (System/setProperty k v) (System/clearProperty k)))))))
+
+(defdescribe env-paths-follow-properties-test
+  (it "puts spel state under the private home and tmp"
+    (with-properties {"user.home" "/p/home" "java.io.tmpdir" "/p/tmp"}
+      (fn []
+        (expect (str/starts-with? (str (#'com.blockether.spel.driver/cache-dir))
+                  "/p/home/.cache/spel/"))
+        (expect (= "/p/home/.spel/config.json" (#'com.blockether.spel.config/user-config-path)))
+        (expect (= "/p/home/.spel" (str (#'com.blockether.spel.vault/spel-config-root))))
+        (expect (str/starts-with? (str (log/log-file-path "s1")) "/p/tmp/"))
+        (expect (str/starts-with? (str (daemon/pid-file-path "s1")) "/p/tmp/"))
+        (expect (str/starts-with? (str (daemon/socket-path "s1")) "/p/tmp/"))))))

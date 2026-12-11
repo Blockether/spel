@@ -25,6 +25,40 @@
    - 9229: Node.js inspector / Electron devtools"
   [9222 9223 9229])
 
+(defn env-path-properties
+  "Maps the HOME and TMPDIR entries of `env` to the `user.home` and
+   `java.io.tmpdir` system properties they should set.
+
+   A native image takes `user.home` from the account database and
+   `java.io.tmpdir` from the platform default, so a caller that gives spel a
+   private HOME or TMPDIR was ignored. Empty values are skipped. TMPDIR loses
+   its trailing slashes, except for the root itself."
+  [env]
+  (let [home (get env "HOME")
+        tmp  (get env "TMPDIR")
+        tmp  (when (seq tmp)
+               (let [trimmed (str/replace tmp #"/+$" "")]
+                 (if (seq trimmed) trimmed "/")))]
+    (cond-> {}
+      (seq home) (assoc "user.home" home)
+      tmp        (assoc "java.io.tmpdir" tmp))))
+
+(defn path-env
+  "HOME and TMPDIR for a child spel process, from this process's `user.home`
+   and `java.io.tmpdir`. A child that maps them back with `apply-env-paths!`
+   sees the same paths, also when this JVM ignored its own environment."
+  []
+  {"HOME"   (System/getProperty "user.home")
+   "TMPDIR" (System/getProperty "java.io.tmpdir")})
+
+(defn apply-env-paths!
+  "Sets `user.home` and `java.io.tmpdir` from the HOME and TMPDIR environment
+   variables. Call it first in a process entry point, before any path is read.
+   A daemon started by the CLI inherits the environment and calls it too."
+  []
+  (doseq [[k v] (env-path-properties (System/getenv))]
+    (System/setProperty ^String k ^String v)))
+
 (defn wsl?
   "Returns true when running inside Windows Subsystem for Linux.
    Checks /proc/version for \"microsoft\"/\"WSL\" markers and the WSL_DISTRO_NAME
