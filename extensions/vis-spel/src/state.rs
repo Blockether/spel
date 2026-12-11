@@ -99,6 +99,20 @@ impl Reservation {
     }
 }
 
+/// Java and Chromium refuse Windows verbatim paths, so drop the `\\?\` prefix.
+fn plain(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(text) = path.to_str() {
+        if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{share}"));
+        }
+        if let Some(local) = text.strip_prefix(r"\\?\") {
+            return PathBuf::from(local);
+        }
+    }
+    path
+}
+
 pub fn private_dir(path: &Path) -> std::io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
@@ -191,7 +205,7 @@ impl State {
             ));
         }
         private_dir(&self.0)?;
-        let root = self.0.canonicalize()?.join("profiles");
+        let root = plain(self.0.canonicalize()?).join("profiles");
         let path = root.join(name);
         for dir in [&root, &path] {
             match dir.symlink_metadata() {

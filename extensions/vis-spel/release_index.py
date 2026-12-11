@@ -1,4 +1,4 @@
-"""Index all four native extension archives for this release tag."""
+"""Index all six native extension archives for this release tag."""
 
 import hashlib
 import json
@@ -7,7 +7,14 @@ from pathlib import Path
 from urllib.parse import quote
 
 DIST = Path("dist")
-TARGETS = ("darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64")
+TARGETS = (
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "windows-arm64",
+    "windows-x64",
+)
 manifest = json.loads(
     (Path(__file__).parent / "vis-extension.json").read_text(encoding="utf-8")
 )
@@ -17,7 +24,8 @@ if tag != f"vis-spel/v{manifest['version']}":
 base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download"
 packages = []
 for target in TARGETS:
-    archive = DIST / f"vis-spel-{target}.tar.gz"
+    archive_format = "zip" if target.startswith("windows-") else "tar.gz"
+    archive = DIST / f"vis-spel-{target}.{archive_format}"
     digest = hashlib.sha256()
     with archive.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -26,7 +34,7 @@ for target in TARGETS:
         dict(
             target=target,
             url=f"{base}/{quote(tag, safe='')}/{archive.name}",
-            format="tar.gz",
+            format=archive_format,
             sha256=digest.hexdigest(),
             size=archive.stat().st_size,
         )

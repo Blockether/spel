@@ -21,9 +21,12 @@ jobs:
           - {runner: macos-15-intel, target: darwin-x64}
           - {runner: ubuntu-24.04-arm, target: linux-arm64}
           - {runner: ubuntu-24.04, target: linux-x64}
+          - {runner: windows-latest, target: windows-x64}
+          - {runner: windows-11-arm, target: windows-arm64}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
+        shell: bash
         working-directory: extensions/vis-spel
     steps:
       - uses: actions/checkout@v7
@@ -34,6 +37,7 @@ jobs:
       - run: cargo +stable build --locked -j2 --release
       - run: target/release/vis-spel manifest --check
       - name: Pack reviewed declaration and executable
+        if: runner.os != 'Windows'
         env:
           TARGET: ${{ matrix.target }}
         run: |
@@ -43,10 +47,15 @@ jobs:
           cp target/release/vis-spel staging/bin/
           tar -czf "vis-spel-$TARGET.tar.gz" -C staging vis-extension.json bin/vis-spel
           wc -c staging/bin/vis-spel
+      - name: Pack Windows declaration and executable
+        if: runner.os == 'Windows'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python pack_windows.py "vis-spel-$TARGET.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: vis-spel-${{ matrix.target }}
-          path: extensions/vis-spel/vis-spel-${{ matrix.target }}.tar.gz
+          path: extensions/vis-spel/vis-spel-${{ matrix.target }}.${{ startsWith(matrix.target, 'windows') && 'zip' || 'tar.gz' }}
           if-no-files-found: error
 
   publish:
