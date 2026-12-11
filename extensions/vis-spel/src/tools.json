@@ -285,7 +285,7 @@
     }
   },
   {
-    "doc": "Read the reviewed host Spel version and probe for Chromium. Never downloads or starts a browser.",
+    "doc": "Read the reviewed host Spel version and probe for Chromium. Never installs or starts a browser.",
     "id": "installed",
     "parameters": [],
     "result": {
@@ -363,7 +363,7 @@
     }
   },
   {
-    "doc": "Create or reuse a private, named Chromium profile without starting a browser.\n\nCreates ~/.vis/spel/profiles/<name> with owner-only access. Existing state is\nnever reset or exported. Use a dedicated profile, not a live personal Chrome\ndirectory. Profile cookies and sign-in data are sensitive. Reserve it with\nprofile=name and headed=True for private manual sign-in. Releasing the\nreservation closes the browser and leaves the profile on disk for later use.",
+    "doc": "Create or reuse a private, named Chromium profile without starting a browser.\n\nCreates a profile in the extension state directory with owner-only access. Existing state is\nnever reset or exported. Use a dedicated profile, not a live personal Chrome\ndirectory. Profile cookies and sign-in data are sensitive. Reserve it with\nprofile=name and headed=True for private manual sign-in. Releasing the\nreservation closes the browser and leaves the profile on disk for later use.",
     "id": "prepare_profile",
     "parameters": [
       {

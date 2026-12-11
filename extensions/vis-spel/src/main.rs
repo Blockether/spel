@@ -10,6 +10,7 @@ mod state;
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
+    rc::Rc,
     sync::{
         Arc, LazyLock,
         atomic::{AtomicBool, Ordering},
@@ -17,6 +18,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
+use tokio::sync::{OnceCell, mpsc};
 use vis_extension::{CallContext, Error, Extension, HandlerFuture, Tool, manifest};
 
 use state::State;
@@ -103,15 +105,19 @@ async fn blocking<T: Send + 'static>(
     cx.check_cancelled()?;
     let guard = Cancel(Arc::new(AtomicBool::new(false)));
     let flag = guard.0.clone();
-    let task = tokio::task::spawn_blocking(move || {
+    let (host, mut commands) = mpsc::unbounded_channel();
+    let mut task = tokio::task::spawn_blocking(move || {
         CANCELLED.replace(Some(flag));
-        let result = check_cancelled().and_then(|()| run());
+        let result = cli::with_host(host, || check_cancelled().and_then(|()| run()));
         CANCELLED.replace(None);
         result
     });
-    let result = task
-        .await
-        .map_err(|_| Error::Protocol("Spel work failed."))??;
+    let result = loop {
+        tokio::select! {
+            outcome = &mut task => break outcome.map_err(|_| Error::Protocol("Spel work failed."))??,
+            Some(request) = commands.recv() => cli::handle(cx, request).await,
+        }
+    };
     drop(guard);
     Ok(result)
 }
@@ -126,6 +132,7 @@ fn declaration_rows() -> &'static [Value] {
 struct SpelTool {
     row: &'static Value,
     state: Option<State>,
+    executable: Rc<OnceCell<PathBuf>>,
 }
 
 impl SpelTool {
@@ -133,14 +140,11 @@ impl SpelTool {
         if let Some(state) = &self.state {
             return Ok(state.clone());
         }
-        let programs = std::env::var("VIS_EXTENSION_EXECUTABLES").unwrap_or_default();
-        let executable = serde_json::from_str::<Value>(&programs)
-            .ok()
-            .and_then(|value| value["spel"].as_str().map(PathBuf::from))
-            .filter(|path| path.is_absolute())
-            .ok_or_else(|| {
-                Fault::spel("Reinstall vis-spel with a reviewed host Spel executable on PATH.")
-            })?;
+        let executable = self
+            .executable
+            .get_or_try_init(|| cli::reviewed_path(cx))
+            .await?
+            .clone();
         Ok(State(cx.state_dir().await?.join("spel"), Some(executable)))
     }
 }
@@ -167,6 +171,16 @@ impl Tool for SpelTool {
                 catalog::help_tool.call(context, args).await
             } else if method == "spec" {
                 catalog::spec_tool.call(context, args).await
+            } else if method == "releases" {
+                blocking(context, move || {
+                    install::releases(
+                        args["page"].as_u64().unwrap_or(0),
+                        args["per_page"].as_u64().unwrap_or(0),
+                    )
+                })
+                .await
+            } else if method == "install" {
+                Err(install_outside_vis().into())
             } else {
                 let caller = context
                     .context()
@@ -189,6 +203,12 @@ impl Tool for SpelTool {
     }
 }
 
+fn install_outside_vis() -> Fault {
+    Fault::spel(
+        "Install Spel and its browsers outside Vis, then reinstall vis-spel to review the executable.",
+    )
+}
+
 fn dispatch(state: State, method: &str, args: &Value, caller: Option<&str>) -> Result<Value> {
     let text = |key| args[key].as_str().unwrap_or_default();
     match method {
@@ -197,15 +217,8 @@ fn dispatch(state: State, method: &str, args: &Value, caller: Option<&str>) -> R
         #[cfg(test)]
         "help" => catalog::help(args["name"].as_str()),
         "installed" => encode(state.installation(true)?),
-        "releases" => install::releases(
-            args["page"].as_u64().unwrap_or(0),
-            args["per_page"].as_u64().unwrap_or(0),
-        ),
-        "install" => encode(install::install(
-            &state,
-            text("version"),
-            args["browsers"].as_bool().unwrap_or(true),
-        )?),
+        #[cfg(test)]
+        "install" => Err(install_outside_vis()),
         "prepare_profile" => state.prepare_profile(text("name")),
         "reserve" => state.reserve(args, caller),
         "reservations" => state.list(args, caller, false),
@@ -274,12 +287,14 @@ fn normalize_arguments(row: &Value, arguments: Value) -> Result<Value> {
 }
 
 fn extension(state: Option<State>) -> Extension {
+    let executable = Rc::new(OnceCell::new());
     declaration_rows().iter().fold(
         Extension::new().prompt(include_str!("prompt.txt")),
         |extension, row| {
             extension.tool(SpelTool {
                 row,
                 state: state.clone(),
+                executable: executable.clone(),
             })
         },
     )

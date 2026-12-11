@@ -9,7 +9,7 @@ from urllib.parse import quote
 DIST = Path("dist")
 TARGETS = ("darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64")
 manifest = json.loads(
-    Path("extensions/vis-spel-rs/vis-extension.json").read_text(encoding="utf-8")
+    (Path(__file__).parent / "vis-extension.json").read_text(encoding="utf-8")
 )
 tag = os.environ["GITHUB_REF_NAME"]
 if tag != f"vis-spel/v{manifest['version']}":

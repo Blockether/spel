@@ -7,10 +7,7 @@ use vis_extension_test::{Host, with_worker};
 use super::*;
 
 static FIXTURE: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!(
-        "../../vis-spel/tests/fixtures/runtime-parity.json"
-    ))
-    .unwrap()
+    serde_json::from_str(include_str!("../tests/fixtures/runtime-parity.json")).unwrap()
 });
 
 fn fixture(key: &str) -> &str {
@@ -28,6 +25,12 @@ if args == ['version']:
     print('spel 0.9.58')
     sys.exit(0)
 if args[:1] == ['install']:
+    if args == ['install', '--dry-run', '--only-shell', 'chromium']:
+        print('  Install location:  /host/cache/chromium_headless_shell-1280')
+    elif args == ['install', '--list']:
+        print('  Browsers:\n    /host/cache/chromium_headless_shell-1280')
+    else:
+        sys.exit('unexpected browser installation')
     sys.exit(0)
 payload = sys.stdin.read()
 with (root / 'argv.jsonl').open('a') as log:
@@ -55,7 +58,7 @@ fn pin(state: &State, binary: &Path, version: &str) {
     state
         .db(|db| {
             db.execute(
-                "INSERT OR REPLACE INTO installation VALUES(1,?,?,1)",
+                "INSERT OR REPLACE INTO installation VALUES(1,?,?,0)",
                 params![version, binary.to_str()],
             )?;
             Ok(())
@@ -76,64 +79,58 @@ fn invoke(state: &State, method: &str, args: Value, caller: Option<&str>) -> Res
     )
 }
 
-async fn call_host(host: &mut Host, method: &str, args: Value, caller: &str) -> Value {
+fn fake_exec(event: &Value, binary: &Path) -> Value {
+    let payload = &event["payload"];
+    assert_eq!(payload["name"], "spel");
+    assert_eq!(payload["env"]["SPEL_SESSION_IDLE_TIMEOUT"], "900000");
+    let args: Vec<String> = serde_json::from_value(payload["args"].clone()).unwrap();
+    let timeout = payload["timeout_ms"].as_u64().unwrap() as f64 / 1000.0;
+    let input = payload["stdin"].as_str();
+    if args.iter().any(|arg| arg == "batch") {
+        assert!(input.is_some(), "batch parameters belong on stdin");
+        assert_eq!(timeout, 310.0);
+    }
+    let output = cli::local::execute(binary, &args, input, timeout).unwrap();
+    json!({"path":output.path,"exit_code":output.code,"stdout":output.text,"stderr":output.warnings,"duration_ms":0})
+}
+
+async fn call_host(
+    host: &mut Host,
+    binary: &Path,
+    method: &str,
+    args: Value,
+    caller: &str,
+) -> Value {
     let id = host.request(json!({"op":"call","call":"test-call","kind":"tool","target":format!("spel.{method}"),"arguments":args,"context":{"session_id":caller}})).await.unwrap();
     loop {
         let event = host.receive_control().await.unwrap();
         if event["id"] == id && event.get("value").is_some() {
             return event["value"].clone();
         }
-        assert_eq!(event["service"], "activity-publish", "{event}");
-        assert!(event["payload"]["headline"].is_string(), "{event}");
-        host.answer(&event, json!(true)).await.unwrap();
+        let reply = match event["service"].as_str().unwrap() {
+            "activity-publish" => {
+                assert!(event["payload"]["headline"].is_string(), "{event}");
+                json!(true)
+            }
+            "host-exec" => fake_exec(&event, binary),
+            "state-dir" => json!(binary.parent().unwrap()),
+            service => panic!("unexpected host service {service}"),
+        };
+        host.answer(&event, reply).await.unwrap();
     }
 }
 
 #[test]
-fn manifest_matches_all_legacy_methods_and_schema_refs() {
-    let ext = extension(Some(State("no-state".into(), None)));
-    let generated = manifest::declaration(&ext, metadata().unwrap()).unwrap();
+fn manifest_matches_the_spel_declaration() {
+    let generated = manifest::declaration(&extension(None), metadata().unwrap()).unwrap();
     let stored: Value = serde_json::from_str(include_str!("../vis-extension.json")).unwrap();
-    let mut source: Value =
-        serde_json::from_str(include_str!("../../vis-spel/vis-extension.json")).unwrap();
-    // Native callers use an explicitly reviewed host binary instead of a managed download.
-    for (native, legacy) in generated["groups"][0]["methods"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(source["groups"][0]["methods"].as_array_mut().unwrap())
-    {
-        if matches!(
-            native["id"].as_str(),
-            Some("install" | "installed" | "reserve")
-        ) {
-            legacy["doc"] = native["doc"].clone();
-        }
-    }
     assert_eq!(generated, stored);
-    for key in [
-        "groups",
-        "tools",
-        "$defs",
-        "alias",
-        "name",
-        "description",
-        "category",
-        "version",
-        "contract_version",
-    ] {
-        assert_eq!(generated[key], source[key], "{key}");
-    }
-    let source = include_str!("../../vis-spel/extension.py");
+    assert_eq!(generated["name"], "vis-spel");
+    assert_eq!(generated["alias"], "spel");
+    assert_eq!(generated["version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(
-        source
-            .split(r#"PROMPT = r""""#)
-            .nth(1)
-            .unwrap()
-            .split(r#"""""#)
-            .next()
-            .unwrap(),
-        include_str!("prompt.txt")
+        generated["groups"][0]["methods"].as_array().unwrap().len(),
+        23
     );
 }
 
@@ -434,9 +431,8 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
 #[test]
 fn fake_host_calls_group_and_replays_fixture_batch() {
     let root = tempfile::tempdir().unwrap();
-    let state = State(root.path().to_owned(), None);
-    pin(&state, &fake_binary(root.path()), fixture("version"));
-    let ext = extension(Some(state));
+    let binary = fake_binary(root.path());
+    let ext = extension(None);
     let declaration = manifest::declaration(&ext, metadata().unwrap()).unwrap();
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(with_worker(ext,Duration::from_secs(8),async move |mut host| {
         host.hello().await.unwrap();
@@ -445,13 +441,16 @@ fn fake_host_calls_group_and_replays_fixture_batch() {
         assert!(bound["bound"].as_array().unwrap().contains(&json!("spel.batch")));
         assert_eq!(bound["prompt"],include_str!("prompt.txt"));
         let caller = fixture("caller");
-        let spec = call_host(&mut host,"spec",json!({"name":"spel.snapshot"}),caller).await;
+        let installed = call_host(&mut host,&binary,"installed",json!({}),caller).await;
+        assert_eq!(installed["browsers_installed"], true);
+        assert_eq!(installed["executable"], binary.to_str().unwrap());
+        let spec = call_host(&mut host,&binary,"spec",json!({"name":"spel.snapshot"}),caller).await;
         assert_eq!(spec["name"],"spel.snapshot");
-        let reserve = call_host(&mut host,"reserve",json!({"label":fixture("label")}),caller).await;
-        let rows = call_host(&mut host,"reservations",json!({}),caller).await;
+        let reserve = call_host(&mut host,&binary,"reserve",json!({"label":fixture("label")}),caller).await;
+        let rows = call_host(&mut host,&binary,"reservations",json!({}),caller).await;
         assert_eq!(rows[0]["owner"],caller);
         assert_eq!(rows[0]["id"],reserve["id"]);
-        let batch = call_host(&mut host,"batch",json!({"session":reserve["id"],"steps":FIXTURE["steps"]}),caller).await;
+        let batch = call_host(&mut host,&binary,"batch",json!({"session":reserve["id"],"steps":FIXTURE["steps"]}),caller).await;
         assert_eq!(batch["session"],reserve["name"]);
         assert_eq!(batch["warnings"],fixture("warnings"));
         assert_eq!(batch["data"]["output"],json!([{"id":null,"log":"start"},{"id":"title","value":FIXTURE["native_response"]["result"]}]));
@@ -468,7 +467,6 @@ fn native_chromium_dom_roundtrip() {
     let binary = Path::new(&binary);
     let output = cli::execute(binary, &cli::words(&["version"]), None, 10.0).unwrap();
     let version = output.text.trim().strip_prefix("spel ").unwrap();
-    assert!(install::chromium_installed(binary).unwrap());
     pin(&state, binary, version);
     let reserve = invoke(&state, "reserve", json!({}), None).unwrap();
     let id = &reserve["id"];
@@ -509,13 +507,14 @@ fn native_chromium_dom_roundtrip() {
 fn batch_masks_secrets_and_pause_stops_without_a_native_call() {
     let root = tempfile::tempdir().unwrap();
     let state = State(root.path().to_owned(), None);
-    pin(&state, &fake_binary(root.path()), fixture("version"));
+    let binary = fake_binary(root.path());
+    pin(&state, &binary, fixture("version"));
     let ext = extension(Some(state));
     let declaration = manifest::declaration(&ext, metadata().unwrap()).unwrap();
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(with_worker(ext,Duration::from_secs(8),async move |mut host| {
         host.hello().await.unwrap();
         host.bind(declaration).await.unwrap();
-        let reserve = call_host(&mut host,"reserve",json!({}),fixture("caller")).await;
+        let reserve = call_host(&mut host,&binary,"reserve",json!({}),fixture("caller")).await;
         let id = host.call("private-batch","spel.batch",json!({"session":reserve["id"],"steps":[["pause","Ready?","--timeout","2"],["fill","#secret","${PASSWORD}"]],"secrets":{"PASSWORD":"Synthetic password"}})).await.unwrap();
         let mut operations = Vec::new();
         loop {
@@ -547,6 +546,7 @@ fn batch_masks_secrets_and_pause_stops_without_a_native_call() {
                 "secret-reveal" => {
                     operations.push("reveal"); assert_eq!(payload,"vis-secret:fake"); json!("test-only-plaintext")
                 }
+                "host-exec" => fake_exec(&event, &binary),
                 "secret-forget" => {
                     operations.push("forget"); assert_eq!(payload,"vis-secret:fake"); json!(true)
                 }

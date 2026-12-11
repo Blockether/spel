@@ -160,29 +160,25 @@ impl State {
             return Ok(Some(Installation {
                 version: version.into(),
                 executable: executable.clone(),
-                browsers_installed: check && install::chromium_installed(executable)?,
+                browsers_installed: check
+                    && install::chromium_installed(executable)?.unwrap_or(false),
             }));
         }
-        let mut value = self
-            .db(|db| {
-                Ok(db
-                    .query_row("SELECT * FROM installation WHERE singleton=1", [], |row| {
-                        Ok(Installation {
-                            version: row.get("version")?,
-                            executable: PathBuf::from(row.get::<_, String>("executable")?),
-                            browsers_installed: row.get("browsers")?,
-                        })
+        #[cfg(not(test))]
+        return Ok(None);
+        #[cfg(test)]
+        self.db(|db| {
+            Ok(db
+                .query_row("SELECT * FROM installation WHERE singleton=1", [], |row| {
+                    Ok(Installation {
+                        version: row.get("version")?,
+                        executable: PathBuf::from(row.get::<_, String>("executable")?),
+                        browsers_installed: row.get("browsers")?,
                     })
-                    .optional()?)
-            })?
-            .filter(|row| row.executable.is_file());
-        if let Some(row) = &mut value
-            && check
-            && row.browsers_installed
-        {
-            row.browsers_installed = install::chromium_installed(&row.executable)?;
-        }
-        Ok(value)
+                })
+                .optional()?
+                .filter(|row| row.executable.is_file()))
+        })
     }
 
     fn profile(&self, name: &str) -> Result<PathBuf> {

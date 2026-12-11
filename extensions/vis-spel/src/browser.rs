@@ -299,12 +299,6 @@ pub fn run(
         .into_iter()
         .rev()
         .collect::<String>();
-    #[cfg(target_os = "linux")]
-    if output.code != 0 && socket_denied(&output.text, stderr) {
-        return Err(Fault::spel(
-            "Spel browser actions are unsupported in the rootless Linux jail: the daemon needs pathname AF_UNIX sockets and the jail denies socket/bind. The command was not retried.",
-        ));
-    }
     let data: Value = if output.text.trim().is_empty() {
         Value::Null
     } else {
@@ -357,15 +351,6 @@ pub fn run(
         action,
         data,
         warnings: output.warnings,
-    })
-}
-
-#[cfg(any(test, target_os = "linux"))]
-fn socket_denied(stdout: &str, stderr: &str) -> bool {
-    [stdout, stderr].iter().any(|text| {
-        let text = text.to_ascii_lowercase();
-        (text.contains("socket") || text.contains("bind"))
-            && (text.contains("operation not permitted") || text.contains("permission denied"))
     })
 }
 
@@ -504,7 +489,7 @@ fn open(state: &State, session: &str, url: &str, timeout: f64) -> Result<Browser
         && !row.headed
         && row.profile.is_none()
         && !row.undetected
-        && !install::chromium_installed(&row.executable)?
+        && install::chromium_installed(&row.executable)? == Some(false)
     {
         return Err(Fault {
             code: "browser-not-installed".into(),
@@ -625,16 +610,6 @@ fn readiness(state: &State) -> Result<BrowserResult> {
         data: json!({"status":if installed.is_some() {"ok"} else {"not_installed"},"version":installed.as_ref().map(|row|&row.version),"browsers_installed":installed.as_ref().map(|row|row.browsers_installed),"reservations":rows}),
         warnings: String::new(),
     })
-}
-
-#[cfg(test)]
-#[test]
-fn rootless_ipc_denial_is_not_a_generic_browser_error() {
-    assert!(socket_denied(
-        "",
-        "bind on daemon socket: Operation not permitted"
-    ));
-    assert!(!socket_denied("", "File permission denied"));
 }
 
 #[cfg(test)]

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Ship the Vis extension only as a native Rust package. Vis runs the reviewed Spel CLI on the host.
+
 ## [v0.9.60] - 2026-12-10
 
 ### Changed

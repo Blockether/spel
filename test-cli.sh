@@ -1544,12 +1544,14 @@ fake_endpoint_case http
 fake_endpoint_case https
 
 
-timeout 10 "$SPEL" install >/dev/null 2>&1
+probe_cache="$TEST_TMP_DIR/install-dry-run"
+OUT=$(PLAYWRIGHT_BROWSERS_PATH="$probe_cache" timeout 30 "$SPEL" install --dry-run --only-shell chromium 2>&1)
+probe_status=$?
 TOTAL_COUNT=$((TOTAL_COUNT + 1))
-if [[ $? -eq 0 ]]; then
-  pass "install (exit code 0)"
+if [[ $probe_status -eq 0 && "$OUT" == *"Install location:"*"chromium_headless_shell-"* && ! -d "$probe_cache" ]]; then
+  pass "install --dry-run reports Chromium without installing it"
 else
-  fail "install (exit code 0)" "install exited with non-zero"
+  fail "install --dry-run reports Chromium without installing it" "$OUT"
 fi
 
 OUT=$("$SPEL" --json close 2>&1)
