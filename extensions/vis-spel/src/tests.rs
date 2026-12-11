@@ -40,6 +40,9 @@ with (root / 'argv.jsonl').open('a') as log:
 if errors.exists():
     print(json.dumps({'error_code':'fixture-error','error':'fixture failure','hint':'check fixture'}))
     sys.exit(2)
+if (root / 'missing-library').exists():
+    print(json.dumps({'error_code':'target_closed','error':"Target page, context or browser has been closed\nBrowser logs:\n[pid=7][err] /home/x/chrome-headless-shell: error while loading shared libraries: libatk-1.0.so.0: cannot open shared object file: No such file or directory",'hint':'The browser or tab closed during the command. Re-open the page and retry.'}))
+    sys.exit(1)
 if (root / 'missing-browser').exists():
     print(json.dumps({'error':"Executable doesn't exist at /home/chrome\nPlease run: mvn exec:java install"}))
     sys.exit(1)
@@ -442,6 +445,32 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     );
     assert!(!error.message.contains("mvn"), "{}", error.message);
     fs::remove_file(root.path().join("missing-browser")).unwrap();
+    // Seen on Ubuntu 24.04 arm64: Chromium exited at once without libatk,
+    // and Spel told the model to re-open the page.
+    fs::write(root.path().join("missing-library"), "").unwrap();
+    let error = invoke(
+        &state,
+        "open",
+        json!({"session":id,"url":fixture("url")}),
+        Some(target),
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .message
+            .contains("system library libatk-1.0.so.0 is missing"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error
+            .hint
+            .as_deref()
+            .is_some_and(|hint| hint.contains("spel install --with-deps chromium")),
+        "{:?}",
+        error.hint
+    );
+    fs::remove_file(root.path().join("missing-library")).unwrap();
     for session in [json!(id), cdp_id.clone()] {
         assert_eq!(
             invoke(&state, "release", json!({"session":session}), Some(target)).unwrap()["action"],

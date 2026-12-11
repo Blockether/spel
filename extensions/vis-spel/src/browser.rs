@@ -323,8 +323,20 @@ pub fn run(
         let missing = data["error"]
             .as_str()
             .is_some_and(|error| error.contains("Executable doesn't exist"));
+        // Spel reports a browser that cannot load its shared libraries as a
+        // closed page; name the missing library and the command that adds it.
+        let library = data["error"].as_str().and_then(|error| {
+            let rest = error
+                .split("error while loading shared libraries: ")
+                .nth(1)?;
+            Some(rest.split(':').next().unwrap_or(rest).trim().to_owned())
+        });
         if missing {
             failure.push_str(": Chromium is not installed for Vis");
+        } else if let Some(library) = &library {
+            failure.push_str(&format!(
+                ": Chromium cannot start because the system library {library} is missing"
+            ));
         } else if let Some(error) = data["error"].as_str() {
             failure.push_str(&format!(": {error}"));
         } else if data.is_null() {
@@ -332,6 +344,11 @@ pub fn run(
         }
         let hint = if missing {
             Some("Run spel.install() once, then retry")
+        } else if library.is_some() {
+            Some(
+                "Install the system libraries of Chromium: run `spel install --with-deps chromium` \
+                 in a terminal (it uses sudo), then retry",
+            )
         } else {
             hint
         };
