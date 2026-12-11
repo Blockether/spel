@@ -40,6 +40,9 @@ with (root / 'argv.jsonl').open('a') as log:
 if errors.exists():
     print(json.dumps({'error_code':'fixture-error','error':'fixture failure','hint':'check fixture'}))
     sys.exit(2)
+if (root / 'missing-browser').exists():
+    print(json.dumps({'error':"Executable doesn't exist at /home/chrome\nPlease run: mvn exec:java install"}))
+    sys.exit(1)
 response = json.loads((root / 'response.json').read_text())
 if 'batch' in args:
     response = {'results':[{'cmd':cmd, 'success':True, 'data': {'result': cmd[-1]} if cmd[0]=='fill' else response, 'error':None} for cmd in json.loads(payload)]}
@@ -169,7 +172,7 @@ fn discovery_requires_no_home_and_returns_complete_catalog() {
             .unwrap()
             .as_str()
             .unwrap()
-            .contains("spel.snapshot(lease.id, frames=True)")
+            .contains(r#"spel.snapshot(lease["id"], frames=True)"#)
     );
     assert!(!state.0.exists());
 }
@@ -418,6 +421,27 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     assert_eq!(error.hint.as_deref(), Some("check fixture"));
     assert_eq!(list(target)["id"], id);
     fs::remove_file(root.path().join("fail")).unwrap();
+    // Seen in an end-to-end run: the private home had no browser yet, and
+    // Playwright told the model to run Maven.
+    fs::write(root.path().join("missing-browser"), "").unwrap();
+    let error = invoke(
+        &state,
+        "open",
+        json!({"session":id,"url":fixture("url")}),
+        Some(target),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.hint.as_deref(),
+        Some("Run spel.install() once, then retry")
+    );
+    assert!(
+        error.message.contains("Chromium is not installed"),
+        "{}",
+        error.message
+    );
+    assert!(!error.message.contains("mvn"), "{}", error.message);
+    fs::remove_file(root.path().join("missing-browser")).unwrap();
     for session in [json!(id), cdp_id.clone()] {
         assert_eq!(
             invoke(&state, "release", json!({"session":session}), Some(target)).unwrap()["action"],

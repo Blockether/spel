@@ -318,11 +318,23 @@ pub fn run(
         if let Some(code) = code {
             failure.push_str(&format!(" [{code}]"));
         }
-        if let Some(error) = data["error"].as_str() {
+        // Playwright explains a missing browser with a Maven command that does
+        // not apply here; the browsers live in the private home of the CLI.
+        let missing = data["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("Executable doesn't exist"));
+        if missing {
+            failure.push_str(": Chromium is not installed for Vis");
+        } else if let Some(error) = data["error"].as_str() {
             failure.push_str(&format!(": {error}"));
         } else if data.is_null() {
             failure.push_str(": no JSON output");
         }
+        let hint = if missing {
+            Some("Run spel.install() once, then retry")
+        } else {
+            hint
+        };
         let mut parts = vec![
             failure,
             hint.unwrap_or("Check spel.logs(session) before retrying")

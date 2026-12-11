@@ -44,7 +44,7 @@ the code is then a function, and the data needs no JavaScript escaping.
 See `spel.help("spel.command")` for syntax and examples, such as
 `["set", "viewport", "361", "800"]`. `--help` is not a browser action.
 
-For an iframe, use `spel.snapshot(lease.id, frames=True)`. Click its `@f1_…`
+For an iframe, use `spel.snapshot(lease["id"], frames=True)`. Click its `@f1_…`
 refs as you do page refs. `["frame", "<name|css|url part>"]` directs later actions
 to one frame. `["frame", "main"]` returns actions to the main frame.
 
@@ -59,7 +59,7 @@ Limit the scope of a busy page before you capture an annotated screenshot.
 Attach the PNG with Vis `attach` and include its reference legend in your
 answer. Read page text from snapshots, not the image. For responsive or sticky
 layouts, use Spel 0.9.38 or newer and capture the viewport with numbered marks
-and a legend: `spel.screenshot(lease.id, "/tmp/phone.png", full_page=False)`.
+and a legend: `spel.screenshot(lease["id"], "/tmp/phone.png", full_page=False)`.
 If you omit `full_page`, annotated captures show the full page and plain
 captures show the viewport. See `spel.help("spel.screenshot")` for its options.
 
@@ -78,7 +78,7 @@ For non-visual browsing, install native Spel 0.9.41 or newer and Lightpanda 1.0.
 explicitly. Put `lightpanda` on PATH and reserve with `browser="lightpanda"`.
 Use snapshots, JavaScript and ref actions to verify effects in the DOM. Lightpanda
 has no graphical layout engine. Do not use its snapshot coordinates as visual
-evidence. For a text-only PNG, use `spel.screenshot(lease.id, path, annotated=False)`.
+evidence. For a text-only PNG, use `spel.screenshot(lease["id"], path, annotated=False)`.
 Use Chromium for annotated screenshots, visible windows, managed profiles and
 external CDP.
 
