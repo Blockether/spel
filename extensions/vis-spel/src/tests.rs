@@ -29,6 +29,8 @@ if args[:1] == ['install']:
         print('  Install location:  /host/cache/chromium_headless_shell-1280')
     elif args == ['install', '--list']:
         print('  Browsers:\n    /host/cache/chromium_headless_shell-1280')
+    elif args == ['install', 'chromium']:
+        (root / 'browser-installed').touch()
     else:
         sys.exit('unexpected browser installation')
     sys.exit(0)
@@ -91,7 +93,7 @@ fn fake_exec(event: &Value, binary: &Path) -> Value {
         assert_eq!(timeout, 310.0);
     }
     let output = cli::local::execute(binary, &args, input, timeout).unwrap();
-    json!({"path":output.path,"exit_code":output.code,"stdout":output.text,"stderr":output.warnings,"duration_ms":0})
+    json!({"path":output.path,"home_mode":"private","exit_code":output.code,"stdout":output.text,"stderr":output.warnings,"duration_ms":0})
 }
 
 async fn call_host(
@@ -444,6 +446,9 @@ fn fake_host_calls_group_and_replays_fixture_batch() {
         let installed = call_host(&mut host,&binary,"installed",json!({}),caller).await;
         assert_eq!(installed["browsers_installed"], true);
         assert_eq!(installed["executable"], binary.to_str().unwrap());
+        let setup = call_host(&mut host,&binary,"install",json!({}),caller).await;
+        assert_eq!(setup["browsers_installed"], true);
+        assert!(binary.with_file_name("browser-installed").is_file());
         let spec = call_host(&mut host,&binary,"spec",json!({"name":"spel.snapshot"}),caller).await;
         assert_eq!(spec["name"],"spel.snapshot");
         let reserve = call_host(&mut host,&binary,"reserve",json!({"label":fixture("label")}),caller).await;
@@ -624,5 +629,7 @@ fn reviewed_host_spel_wins_over_the_managed_pin() {
     assert_eq!(state.reservation(id).unwrap().executable, host);
     let changed = State(state.0.clone(), Some(root.path().join("different")));
     assert!(changed.reservation(id).is_err());
-    assert!(invoke(&state, "install", json!({}), None).is_err());
+    let error = invoke(&state, "install", json!({"version":"0.9.33"}), None).unwrap_err();
+    assert!(error.message.contains("reviewed Spel CLI version"));
+    assert!(!host.with_file_name("browser-installed").exists());
 }

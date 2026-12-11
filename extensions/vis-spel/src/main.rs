@@ -179,8 +179,6 @@ impl Tool for SpelTool {
                     )
                 })
                 .await
-            } else if method == "install" {
-                Err(install_outside_vis().into())
             } else {
                 let caller = context
                     .context()
@@ -203,12 +201,6 @@ impl Tool for SpelTool {
     }
 }
 
-fn install_outside_vis() -> Fault {
-    Fault::spel(
-        "Install Spel and its browsers outside Vis, then reinstall vis-spel to review the executable.",
-    )
-}
-
 fn dispatch(state: State, method: &str, args: &Value, caller: Option<&str>) -> Result<Value> {
     let text = |key| args[key].as_str().unwrap_or_default();
     match method {
@@ -217,8 +209,7 @@ fn dispatch(state: State, method: &str, args: &Value, caller: Option<&str>) -> R
         #[cfg(test)]
         "help" => catalog::help(args["name"].as_str()),
         "installed" => encode(state.installation(true)?),
-        #[cfg(test)]
-        "install" => Err(install_outside_vis()),
+        "install" => encode(install::browsers(&state, args)?),
         "prepare_profile" => state.prepare_profile(text("name")),
         "reserve" => state.reserve(args, caller),
         "reservations" => state.list(args, caller, false),

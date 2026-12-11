@@ -494,7 +494,7 @@ fn open(state: &State, session: &str, url: &str, timeout: f64) -> Result<Browser
         return Err(Fault {
             code: "browser-not-installed".into(),
             message: format!(
-                "Headless Chromium for Spel {} is missing. Run the pinned executable with install chromium.",
+                "Headless Chromium for Spel {} is missing from the private cache. Run spel.install().",
                 row.version.as_deref().unwrap_or("None")
             ),
             hint: None,

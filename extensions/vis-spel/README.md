@@ -1,18 +1,18 @@
 # Spel for Vis
 
-Use a Vis build that supports native host execution. Install Spel and its
-browsers outside Vis, then set `SPEL_EXTENSION_TAG` to a native extension
-release tag and install:
+Use a Vis build that supports private host execution. Install the Spel CLI,
+then set `SPEL_EXTENSION_TAG` to a native extension release tag and install:
 
 ```sh
 vis-agent extension install "github:Blockether/spel@$SPEL_EXTENSION_TAG"
 ```
 
-Put the `spel` executable on the
-same PATH used to install the package and start the gateway. Vis reviews its
-path and SHA-256. After changing the binary, reinstall the package to review
-it again. `spel.install` does not install or upgrade binaries from the native
-worker. The Rust package replaces the Python and Babashka packages.
+Put the `spel` executable on `PATH` when installing the package. Vis reviews its
+path, size and SHA-256. Reinstall after changing the binary. After `/reload`,
+run `spel.install()` to put Chromium and its headless shell in the extension's private
+browser cache. The existing user's browser cache and Spel config are not used.
+`spel.install()` never installs or upgrades the Spel CLI. The Rust package
+replaces the Python and Babashka packages.
 
 ## Migrate legacy profiles
 

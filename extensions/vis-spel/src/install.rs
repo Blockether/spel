@@ -3,7 +3,10 @@ use std::{io::Read, path::Path, time::Duration};
 use serde_json::{Value, json};
 use ureq::Agent;
 
-use crate::{Fault, Result, cli};
+use crate::{
+    Fault, Result, cli,
+    state::{Installation, State},
+};
 
 const MAX_METADATA: u64 = 1024 * 1024;
 const MIN_VERSION: [u64; 3] = [0, 9, 33];
@@ -93,6 +96,37 @@ fn release_page(payload: &Value, next: bool, page: u64) -> Result<Value> {
 
 fn stable(row: &Value) -> bool {
     !row["draft"].as_bool().unwrap_or(false) && !row["prerelease"].as_bool().unwrap_or(false)
+}
+
+pub fn browsers(state: &State, args: &Value) -> Result<Installation> {
+    let mut installed = state.installation(false)?.ok_or_else(|| {
+        Fault::spel("Install the Spel CLI outside Vis and reinstall vis-spel to review it.")
+    })?;
+    if args["version"]
+        .as_str()
+        .is_some_and(|version| version != installed.version)
+    {
+        return Err(Fault::spel(
+            "To change the reviewed Spel CLI version, install it outside Vis and reinstall vis-spel.",
+        ));
+    }
+    if args["browsers"] == true {
+        let output = cli::execute(
+            &installed.executable,
+            &cli::words(&["install", "chromium"]),
+            None,
+            900.0,
+        )?;
+        if output.code != 0 {
+            return Err(Fault::spel(format!(
+                "Spel could not install Chromium: {}\n{}",
+                output.text.trim(),
+                output.warnings.trim()
+            )));
+        }
+    }
+    installed.browsers_installed = chromium_installed(&installed.executable)?.unwrap_or(false);
+    Ok(installed)
 }
 
 pub fn chromium_installed(binary: &Path) -> Result<Option<bool>> {

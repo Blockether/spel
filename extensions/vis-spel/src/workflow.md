@@ -4,8 +4,9 @@
 
 Find tools with `apropos(r"^spel\.")`. Use `doc(name)` for a tool contract and
 `spel.help()` for the tool list. Check `spel.installed()` before you start.
-Set up Spel and its browsers outside Vis. Reinstall this extension after a host
-Spel upgrade so Vis reviews the new binary. Help needs no reservation.
+Set up the Spel CLI outside Vis, then run `spel.install()` to put Chromium
+in the extension's private cache. Reinstall this extension after
+a CLI upgrade so Vis reviews the new binary. Help needs no reservation.
 
 ## Reserve a browser
 

@@ -5,8 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
-vis-extension = { git = "https://github.com/Blockether/vis", rev = "db751ca89c165086eb3f0d80676c95aaf2797756" }
-vis-extension-macros = { git = "https://github.com/Blockether/vis", rev = "db751ca89c165086eb3f0d80676c95aaf2797756" }
+vis-extension = { git = "https://github.com/Blockether/vis", rev = "5f901e177e92a52137424844cef31c379bdde721" }
+vis-extension-macros = { git = "https://github.com/Blockether/vis", rev = "5f901e177e92a52137424844cef31c379bdde721" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
@@ -18,7 +18,7 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-vis-extension-test = { git = "https://github.com/Blockether/vis", rev = "db751ca89c165086eb3f0d80676c95aaf2797756" }
+vis-extension-test = { git = "https://github.com/Blockether/vis", rev = "5f901e177e92a52137424844cef31c379bdde721" }
 
 [profile.release]
 lto = "thin"

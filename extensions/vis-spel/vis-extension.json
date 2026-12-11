@@ -541,18 +541,21 @@
         },
         {
           "activity": {
-            "label": "Install Spel",
+            "label": "Install Chromium",
             "presenter": "generic",
             "show_start": true
           },
-          "doc": "Install Spel and its browsers outside Vis. This native extension does not download or run unreviewed host executables. Put the spel binary on the gateway PATH and reinstall the extension to review it.",
+          "doc": "Install Chromium and its headless shell in the reviewed Spel CLI’s private cache. This does not install or change the Spel CLI. A supplied version must match the reviewed CLI.",
           "id": "install",
           "parameters": [
             {
-              "default": "0.9.59",
+              "default": null,
               "name": "version",
               "required": false,
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             {
               "default": true,
@@ -1182,6 +1185,7 @@
   "tools": [],
   "unjailed": [
     {
+      "home": "private",
       "name": "spel",
       "reason": "Run the reviewed Spel CLI for browser sessions."
     }
