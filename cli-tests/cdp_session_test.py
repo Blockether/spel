@@ -79,12 +79,14 @@ class CDPSessionTest(unittest.TestCase):
 
     def run_cli(self, session, *args, discover=False):
         options = [f"-Duser.home={self.home}"] if discover else []
+        # spel maps HOME to user.home on POSIX, so the fake home goes there too.
+        env = {**self.env, "HOME": str(self.home)} if discover else self.env
         return subprocess.run(
             [self.binary, *options, "--session", session, *args],
             capture_output=True,
             text=True,
             timeout=60,
-            env=self.env,
+            env=env,
             check=False,
         )
 

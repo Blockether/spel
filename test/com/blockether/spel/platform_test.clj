@@ -11,7 +11,8 @@
    [com.blockether.spel.vault]
    [com.blockether.spel.platform :as sut])
   (:import
-   [java.lang ProcessHandle]))
+   [java.lang ProcessHandle]
+   [java.nio.file Path]))
 
 (defn- windows?
   []
@@ -85,14 +86,19 @@
         (doseq [[k v] old]
           (if v (System/setProperty k v) (System/clearProperty k)))))))
 
+(defn- under?
+  "True when `path` lies under the directory `dir`, on any platform."
+  [dir path]
+  (.startsWith (.normalize (Path/of (str path) (into-array String [])))
+    (Path/of ^String dir (into-array String []))))
+
 (defdescribe env-paths-follow-properties-test
   (it "puts spel state under the private home and tmp"
     (with-properties {"user.home" "/p/home" "java.io.tmpdir" "/p/tmp"}
       (fn []
-        (expect (str/starts-with? (str (#'com.blockether.spel.driver/cache-dir))
-                  "/p/home/.cache/spel/"))
-        (expect (= "/p/home/.spel/config.json" (#'com.blockether.spel.config/user-config-path)))
-        (expect (= "/p/home/.spel" (str (#'com.blockether.spel.vault/spel-config-root))))
-        (expect (str/starts-with? (str (log/log-file-path "s1")) "/p/tmp/"))
-        (expect (str/starts-with? (str (daemon/pid-file-path "s1")) "/p/tmp/"))
-        (expect (str/starts-with? (str (daemon/socket-path "s1")) "/p/tmp/"))))))
+        (expect (under? "/p/home/.cache/spel" (#'com.blockether.spel.driver/cache-dir)))
+        (expect (under? "/p/home/.spel" (#'com.blockether.spel.config/user-config-path)))
+        (expect (under? "/p/home/.spel" (#'com.blockether.spel.vault/spel-config-root)))
+        (expect (under? "/p/tmp" (log/log-file-path "s1")))
+        (expect (under? "/p/tmp" (daemon/pid-file-path "s1")))
+        (expect (under? "/p/tmp" (daemon/socket-path "s1")))))))
