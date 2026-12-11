@@ -1,7 +1,7 @@
 {
   "contract_version": 2,
   "name": "vis-spel",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Verified Spel installation and reserved browser automation sessions.",
   "category": "tools",
   "alias": "spel",
@@ -273,12 +273,27 @@
       "type": "object"
     }
   },
-  "unjailed": [
-    {"name": "spel", "reason": "Run the reviewed Spel CLI for browser sessions.", "home": "private"}
-  ],
-  "grants": [
-    {"path": "${root}", "mode": "read", "reason": "Open local pages and upload files from the session root."}
-  ],
+  "permissions": {
+    "executables": {
+      "spel": {
+        "reason": "Drive Chromium for browser sessions.",
+        "jail": true,
+        "home": "private",
+        "files": [
+          {
+            "path": "${root}",
+            "mode": "read",
+            "reason": "Open local pages and upload files from the session root."
+          }
+        ],
+        "network": [
+          "*"
+        ],
+        "display": true,
+        "background": true
+      }
+    }
+  },
   "implementations": {
     "native": {
       "entry": "bin/vis-spel",

@@ -1,12 +1,12 @@
 [package]
 name = "vis-spel"
-version = "0.5.2"
+version = "0.6.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-vis-extension = { git = "https://github.com/Blockether/vis", rev = "5f901e177e92a52137424844cef31c379bdde721" }
-vis-extension-macros = { git = "https://github.com/Blockether/vis", rev = "5f901e177e92a52137424844cef31c379bdde721" }
+vis-extension = { git = "https://github.com/Blockether/vis", rev = "e3905f6d337e07e4a5b4171ee3a16a4ecec22be4" }
+vis-extension-macros = { git = "https://github.com/Blockether/vis", rev = "e3905f6d337e07e4a5b4171ee3a16a4ecec22be4" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
@@ -18,7 +18,7 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-vis-extension-test = { git = "https://github.com/Blockether/vis", rev = "5f901e177e92a52137424844cef31c379bdde721" }
+vis-extension-test = { git = "https://github.com/Blockether/vis", rev = "e3905f6d337e07e4a5b4171ee3a16a4ecec22be4" }
 
 [profile.release]
 lto = "thin"

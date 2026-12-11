@@ -9,7 +9,8 @@ use crate::{
 };
 
 const MAX_METADATA: u64 = 1024 * 1024;
-const MIN_VERSION: [u64; 3] = [0, 9, 33];
+// 0.9.61 keeps its files under HOME and TMPDIR, which the jail makes private.
+pub const MIN_VERSION: [u64; 3] = [0, 9, 61];
 const API: &str = "https://api.github.com/repos/Blockether/spel/releases";
 const RELEASE: &str = "https://github.com/Blockether/spel/releases";
 
@@ -159,7 +160,7 @@ mod tests {
 
     use std::io::{self, Write};
 
-    const TAG: &str = "v0.9.33";
+    const TAG: &str = "v0.9.61";
 
     #[test]
     fn fake_github_page_filters_stable_tags_but_keeps_pagination() {
@@ -182,8 +183,8 @@ mod tests {
                 }
             }
             let body = json!([
-                {"tag_name":"vis-spel/v0.4.0"}, {"tag_name":"v0.9.32"}, {"tag_name":"v0.9.60","draft":true},
-                {"tag_name":"v0.9.62","prerelease":true},{"tag_name":"v0.9.59","published_at":"time"}, {"tag_name":TAG}
+                {"tag_name":"vis-spel/v0.4.0"}, {"tag_name":"v0.9.60"}, {"tag_name":"v0.9.63","draft":true},
+                {"tag_name":"v0.9.64","prerelease":true},{"tag_name":"v0.9.62","published_at":"time"}, {"tag_name":TAG}
             ]).to_string();
             write!(client,"HTTP/1.1 200 OK\r\nContent-Length: {}\r\nLink: <https://example.com/>; rel=\"next\"\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
         });
@@ -203,8 +204,8 @@ mod tests {
         assert_eq!(
             page["releases"],
             json!([
-                {"version":"0.9.59","published_at":"time","url":format!("{RELEASE}/tag/v0.9.59")},
-                {"version":"0.9.33","published_at":null,"url":format!("{RELEASE}/tag/{TAG}")}
+                {"version":"0.9.62","published_at":"time","url":format!("{RELEASE}/tag/v0.9.62")},
+                {"version":"0.9.61","published_at":null,"url":format!("{RELEASE}/tag/{TAG}")}
             ])
         );
         assert_eq!(release_page(&json!([]), true, 1).unwrap()["next_page"], 2);

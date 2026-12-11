@@ -22,7 +22,7 @@ args = sys.argv[1:]
 root = pathlib.Path(__file__).parent
 errors = root / 'fail'
 if args == ['version']:
-    print('spel 0.9.58')
+    print('spel ' + ((root / 'version').read_text().strip() if (root / 'version').exists() else '0.9.61'))
     sys.exit(0)
 if args[:1] == ['install']:
     if args == ['install', '--dry-run', '--only-shell', 'chromium']:
@@ -99,7 +99,7 @@ fn fake_exec(event: &Value, binary: &Path) -> Value {
         assert_eq!(timeout, 310.0);
     }
     let output = cli::local::execute(binary, &args, input, timeout).unwrap();
-    json!({"path":output.path,"home_mode":"private","exit_code":output.code,"stdout":output.text,"stderr":output.warnings,"duration_ms":0})
+    json!({"path":output.path,"home_mode":"private","jailed":true,"exit_code":output.code,"stdout":output.text,"stderr":output.warnings,"duration_ms":0})
 }
 
 async fn call_host(
@@ -676,7 +676,7 @@ fn reviewed_host_spel_wins_over_the_managed_pin() {
     pin(&state, Path::new("/not-reviewed"), "0.9.33");
     let installed = invoke(&state, "installed", json!({}), None).unwrap();
     assert_eq!(installed["executable"], host.to_str().unwrap());
-    assert_eq!(installed["version"], "0.9.58");
+    assert_eq!(installed["version"], "0.9.61");
     let reservation = invoke(&state, "reserve", json!({}), None).unwrap();
     let id = reservation["id"].as_str().unwrap();
     assert_eq!(state.reservation(id).unwrap().executable, host);
@@ -685,4 +685,26 @@ fn reviewed_host_spel_wins_over_the_managed_pin() {
     let error = invoke(&state, "install", json!({"version":"0.9.33"}), None).unwrap_err();
     assert!(error.message.contains("reviewed Spel CLI version"));
     assert!(!host.with_file_name("browser-installed").exists());
+}
+
+#[test]
+fn spel_older_than_0_9_61_is_refused_with_its_version() {
+    let root = tempfile::tempdir().unwrap();
+    let host = fake_binary(root.path());
+    fs::write(root.path().join("version"), "0.9.60").unwrap();
+    let state = State(root.path().to_owned(), Some(host));
+    for method in ["installed", "install", "health"] {
+        let error = invoke(&state, method, json!({}), None).unwrap_err();
+        assert!(error.message.contains("Spel 0.9.60"), "{}", error.message);
+        assert!(
+            error.message.contains("0.9.61 or newer"),
+            "{}",
+            error.message
+        );
+        assert!(
+            error.message.contains("reinstall vis-spel"),
+            "{}",
+            error.message
+        );
+    }
 }

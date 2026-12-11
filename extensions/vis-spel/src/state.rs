@@ -151,12 +151,15 @@ impl State {
                 .text
                 .trim()
                 .strip_prefix("spel ")
-                .filter(|text| {
-                    output.code == 0 && install::version(text).is_some_and(|v| v >= [0, 9, 33])
-                })
+                .filter(|text| output.code == 0 && install::version(text).is_some())
                 .ok_or_else(|| {
-                    Fault::spel("The reviewed executable must report Spel 0.9.33 or later.")
+                    Fault::spel("The reviewed executable did not report a Spel version.")
                 })?;
+            if install::version(version).is_some_and(|v| v < install::MIN_VERSION) {
+                return Err(Fault::spel(format!(
+                    "vis-spel needs Spel 0.9.61 or newer; the reviewed executable is Spel {version}. Update the Spel CLI outside Vis (https://github.com/Blockether/spel/releases), then reinstall vis-spel so Vis reviews the new binary."
+                )));
+            }
             return Ok(Some(Installation {
                 version: version.into(),
                 executable: executable.clone(),

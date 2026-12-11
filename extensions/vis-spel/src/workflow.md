@@ -4,9 +4,10 @@
 
 Find tools with `apropos(r"^spel\.")`. Use `doc(name)` for a tool contract and
 `spel.help()` for the tool list. Check `spel.installed()` before you start.
-Set up the Spel CLI outside Vis, then run `spel.install()` to put Chromium
-in the extension's private cache. Reinstall this extension after
-a CLI upgrade so Vis reviews the new binary. Help needs no reservation.
+Set up Spel 0.9.61 or newer outside Vis, then run `spel.install()` to put
+Chromium in the extension's private cache. Reinstall this extension after
+a CLI upgrade so Vis reviews the new binary. An older CLI raises an error
+with its version. Help needs no reservation.
 
 ## Reserve a browser
 
@@ -16,7 +17,7 @@ belongs to another task without permission. Release your own reservation
 explicitly. A reload does not close it. Use `spel.reservations()` to find its ID
 after a reload. Take ownership of a reservation only if the list shows no owner.
 
-For a sign-in that you can use again, use native Spel 0.9.40 or newer. Call
+For a sign-in that you can use again, call
 `spel.prepare_profile(name)`, then `spel.reserve(label, headed=True, profile=name)`.
 Use a dedicated profile, not the person's running personal browser profile.
 Only one reservation can use a profile. If a label or profile is in use, ask
@@ -30,7 +31,7 @@ endpoint that the person explicitly authorized. Do not scan or discover
 endpoints. Do not kill an external CDP browser.
 
 For an authorized site that blocks automation, Chromium with `undetected=True`
-(Spel 0.9.47 or newer) hides CDP automation signals. In this mode, Spel does not
+hides CDP automation signals. In this mode, Spel does not
 capture console messages or page errors. To use the installed Google Chrome,
 set `headed=True, channel="chrome"`. This option passes the most checks.
 
@@ -58,7 +59,7 @@ that you own.
 Limit the scope of a busy page before you capture an annotated screenshot.
 Attach the PNG with Vis `attach` and include its reference legend in your
 answer. Read page text from snapshots, not the image. For responsive or sticky
-layouts, use Spel 0.9.38 or newer and capture the viewport with numbered marks
+layouts, capture the viewport with numbered marks
 and a legend: `spel.screenshot(lease["id"], "/tmp/phone.png", full_page=False)`.
 If you omit `full_page`, annotated captures show the full page and plain
 captures show the viewport. See `spel.help("spel.screenshot")` for its options.
@@ -74,7 +75,7 @@ open, leave it open until they ask to stop it.
 
 ## Browse without a graphical layout
 
-For non-visual browsing, install native Spel 0.9.41 or newer and Lightpanda 1.0.0
+For non-visual browsing, install Lightpanda 1.0.0
 explicitly. Put `lightpanda` on PATH and reserve with `browser="lightpanda"`.
 Use snapshots, JavaScript and ref actions to verify effects in the DOM. Lightpanda
 has no graphical layout engine. Do not use its snapshot coordinates as visual
