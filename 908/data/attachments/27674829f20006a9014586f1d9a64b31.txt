@@ -1,0 +1,1 @@
+2026-12-11T15:55:10.441Z WARN  [spel] cmd navigate ["url"] -> error in 2513ms code=cdp_route_lock error="Session 'owner-1797004507926' is intercepting network requests in the tab session 'integ-test' drives, so action 'navigate' cannot run. Timed out waiting for that session to release interception."
