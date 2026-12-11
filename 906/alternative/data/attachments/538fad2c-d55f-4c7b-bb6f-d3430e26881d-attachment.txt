@@ -1,0 +1,2 @@
+Merged 2 files from 2 directories into /tmp/merge-env-test2732495180659576972/merged/
+  2 test results
