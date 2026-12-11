@@ -1,0 +1,2 @@
+Merged 2 files from 2 directories into /tmp/merge-cat-test15581332720613150373/merged/
+  2 test results
