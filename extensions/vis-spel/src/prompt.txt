@@ -1,4 +1,10 @@
-Browser -> spel.help("workflow"); no shell.
+Discover tools first with `apropos(r"^spel\.")` in Vis. Use `spel.help("workflow")`
+and the existing reservation; no shell. If expected bindings are missing, report it and stop.
+Never switch transport or start another browser. Standalone CLI: use one named session.
+On resume or after human sign-in, list tabs. Select the remembered stable ID, not a position.
+If unavailable, use a unique match; ask if ambiguous. Open only a missing target you need.
+Take a fresh snapshot and verify state. Never navigate to check login.
+
 Install -> on request only.
 Task -> one spel.reserve; no default/personal; release only yours unless asked to keep.
 Click -> fresh snapshot refs; verify DOM.

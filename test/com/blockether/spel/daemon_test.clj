@@ -975,6 +975,13 @@
   "Unit tests for the context options that a session state asks for"
 
   (describe "launch flags"
+    (it "follows the real window only for headed sessions without a device"
+      (expect (= {:viewport nil} (#'sut/session-context-opts {:headless false})))
+      (expect (= {} (#'sut/session-context-opts {:headless true})))
+      (expect (= 390 (get-in (#'sut/session-context-opts
+                                {:headless false :launch-flags {"device" "iPhone 14"}})
+                       [:viewport :width]))))
+
     (it "gives the device preset, headers and downloads of the flags"
       (let [opts (#'sut/session-context-opts
                   {:launch-flags {"device" "iPhone 14" "headers" "{\"X-T\":\"1\"}"

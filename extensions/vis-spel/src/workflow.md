@@ -1,9 +1,29 @@
 # Browser automation with Spel
 
-## Start
+## Decide
 
-Find tools with `apropos(r"^spel\.")`. Use `doc(name)` for a tool contract and
-`spel.help()` for the tool list. Check `spel.installed()` before you start.
+Discover tools first with `apropos(r"^spel\.")` in Vis. Use `spel.help("workflow")`
+and the existing reservation; no shell. If expected bindings are missing, report it and stop.
+Never switch transport or start another browser. Standalone CLI: use one named session.
+On resume or after human sign-in, list tabs. Select the remembered stable ID, not a position.
+If unavailable, use a unique match; ask if ambiguous. Open only a missing target you need.
+Take a fresh snapshot and verify state. Never navigate to check login.
+
+## Resume in Vis
+
+Use the existing reservation ID as `sid` and replace `t3` with the intended tab ID.
+Do not reserve again. If you lost `sid`, look it up with `spel.reservations()`.
+
+```python
+await spel.command(sid, ["tab", "list"])
+await spel.command(sid, ["tab", "t3"])
+await spel.snapshot(sid)
+```
+
+## Start a new task
+
+Use `doc(name)` for a tool contract and `spel.help()` for the tool list.
+Check `spel.installed()` before you start.
 Set up Spel 0.9.61 or newer outside Vis, then run `spel.install()` to put
 Chromium in the extension's private cache. Reinstall this extension after
 a CLI upgrade so Vis reviews the new binary. An older CLI raises an error
@@ -11,7 +31,7 @@ with its version. Help needs no reservation.
 
 ## Reserve a browser
 
-Call `spel.reserve(...)` once for the whole task. Keep the reservation ID
+For a new task, call `spel.reserve(...)` once for the whole task. Keep the reservation ID
 across calls. Never use the native default session or use a reservation that
 belongs to another task without permission. Release your own reservation
 explicitly. A reload does not close it. Use `spel.reservations()` to find its ID
@@ -37,13 +57,14 @@ set `headed=True, channel="chrome"`. This option passes the most checks.
 
 ## Act and verify
 
-Open the URL and take a snapshot before you click. Act on the refs from that
+Take a snapshot before you click. Act on the refs from that
 snapshot. Take a new snapshot after navigation or a change to the page layout.
 `spel.command` takes an argv list. Use the stdin tools for JavaScript and SCI.
 Give `evaluate` data such as a search pattern in `args`, not pasted into the code:
 the code is then a function, and the data needs no JavaScript escaping.
-See `spel.help("spel.command")` for syntax and examples, such as
-`["set", "viewport", "361", "800"]`. `--help` is not a browser action.
+See `spel.help("spel.command")` for syntax. `--help` is not a browser action.
+
+Headed windows follow their real size. Do not set a viewport or device for sign-in or ordinary browsing. Use fixed dimensions only for an explicit layout test.
 
 For an iframe, use `spel.snapshot(lease["id"], frames=True)`. Click its `@f1_…`
 refs as you do page refs. `["frame", "<name|css|url part>"]` directs later actions
@@ -66,8 +87,9 @@ captures show the viewport. See `spel.help("spel.screenshot")` for its options.
 
 ## Let the person sign in
 
-Open the site's login page and wait for the person to sign in privately. Then
-verify the signed-in UI without reading credentials. Release the reservation
+Use the existing login page if present. Wait for the person to sign in privately.
+Follow “Resume in Vis” and verify the signed-in UI without reading credentials.
+Release the reservation
 normally to save its profile. To use the profile again, reserve a new session
 with the same profile name. The site can show a challenge or expire the session.
 A saved profile does not hide automation. If the person asks to keep a session

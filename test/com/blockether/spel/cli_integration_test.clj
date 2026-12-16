@@ -2434,6 +2434,25 @@
       (expect (not (str/includes? (:snapshot small) "Unrelated prose")))
       (expect (str/includes? (:snapshot full) "Unrelated prose")))))
 
+(defdescribe native-viewport-crop-test
+  (around [f] (core/with-testing-browser ((:around with-daemon-state) f)))
+
+  (it "crops the PNG without changing the responsive layout"
+    (core/with-context [ctx (core/new-context core/*testing-browser* {:viewport nil})]
+      (core/with-page [pg (core/new-page-from-context ctx)]
+        (swap! (deref #'daemon/!state) assoc :context ctx :page pg)
+        (page/navigate pg "data:text/html,<!doctype html><body style='margin:0'><div style='height:125px'></div>")
+        (let [vp (page/viewport-size pg)
+              shot (cmd "screenshot" {"cropToContent" true})
+              path (Path/of ^String (:path shot) (into-array String []))]
+          (try
+            (let [png (java.nio.ByteBuffer/wrap (Files/readAllBytes path))]
+              (expect (= (:width vp) (.getInt png 16)))
+              (expect (= 125 (.getInt png 20))))
+            (expect (nil? (page/configured-viewport-size pg)))
+            (expect (= vp (page/viewport-size pg)))
+            (finally (Files/deleteIfExists path))))))))
+
 (defdescribe annotated-viewport-regression-test
   "Annotated viewport screenshots retain only visible refs and clean overlays."
 
@@ -4921,3 +4940,29 @@
         (expect (= 1 (get rd "a")))
         (expect (= [1 2] (vec (get rd "b"))))
         (expect (= "{:a 1, :b [1 2]}" (get-in parsed ["data" "result"])))))))
+
+;; Regression, issue #209: a handoff opened duplicate tabs.
+(defdescribe sign-in-handoff-test
+  "Resume the same document after a person signs in."
+  (around [f] (core/with-testing-browser ((:around with-test-server) (fn [] ((:around with-daemon-state) f)))))
+
+  (it "selects the remembered stable ID after an earlier tab closes, not the other same-host tab"
+    (nav! "/test-page")
+    (let [state (deref #'daemon/!state)
+          earlier (:page @state)
+          pricing {"url" (str *test-server-url* "/second-page")}
+          other (:tab (cmd "tab_new" pricing))
+          target (:tab (cmd "tab_new" pricing))
+          ^Page signed-in (:page @state)
+          run (fn [argv] (:data (wire (:command (cli/parse-args argv)))))]
+      ;; This button exists only in the signed-in document. Any navigation loses it.
+      (.evaluate signed-in "document.body.innerHTML = '<button>Manage subscription</button>'")
+      (core/close-page! earlier)
+      (cmd "tab_switch" {"tab" other})
+      (let [tabs (:tabs (run ["tab" "list"]))]
+        (expect (= [other target] (mapv :tab tabs)))
+        (expect (:active (first tabs))))
+      (expect (= target (:tab (run ["tab" target]))))
+      (expect (str/includes? (:snapshot (run ["snapshot" "-i" "-c"])) "Manage subscription"))
+      (expect (identical? signed-in (:page @state)))
+      (expect (= 2 (count (.pages ^BrowserContext (:context @state))))))))

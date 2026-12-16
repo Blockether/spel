@@ -682,18 +682,20 @@
   [^Page page]
   (.isClosed page))
 
-(defn viewport-size
-  "Returns the viewport size of the page.
-   
-   Params:
-   `page` - Page instance.
-   
-   Returns:
-   Map with :width and :height, or nil."
+(defn configured-viewport-size
+  "Returns the emulated size, or nil when the page follows its window."
   [^Page page]
   (when-let [vs (.viewportSize page)]
     {:width  (.width ^com.microsoft.playwright.options.ViewportSize vs)
      :height (.height ^com.microsoft.playwright.options.ViewportSize vs)}))
+
+(defn viewport-size
+  "Returns the viewport in CSS pixels, or nil if the page is unavailable."
+  [^Page page]
+  (or (configured-viewport-size page)
+    (let [size (evaluate page "[window.innerWidth, window.innerHeight]")]
+      (when (vector? size)
+        {:width (first size) :height (second size)}))))
 
 (defn set-viewport-size!
   "Sets the viewport size.

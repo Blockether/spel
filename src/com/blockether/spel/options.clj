@@ -442,6 +442,8 @@
       (.setPath so (->path v)))
     (when (contains? opts :full-page)
       (.setFullPage so (boolean (:full-page opts))))
+    (when-let [{:keys [x y width height]} (:clip opts)]
+      (.setClip so (double x) (double y) (double width) (double height)))
     (when-let [v (:type opts)]
       (.setType so (case v
                      :png com.microsoft.playwright.options.ScreenshotType/PNG

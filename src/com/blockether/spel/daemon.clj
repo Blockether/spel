@@ -3173,6 +3173,8 @@
         preset (some-> (or (:device state) (get flags "device"))
                  devices/resolve-device-by-name)]
     (cond-> (or preset {})
+      ;; Omission means Playwright's fixed 1280x720, not the real window.
+      (and (false? (:headless state)) (nil? preset)) (assoc :viewport nil)
       (= "firefox" (get flags "browser")) (dissoc :is-mobile :has-touch)
       (get flags "user-agent")          (assoc :user-agent (get flags "user-agent"))
       (get flags "ignore-https-errors") (assoc :ignore-https-errors true)
@@ -3281,7 +3283,7 @@
           storage     (when-not storage-state-path
                         (try (.storageState ^BrowserContext old-ctx) (catch Exception _ nil)))
           viewport    (when-not (:device session)
-                        (try (page/viewport-size old-page) (catch Exception _ nil)))
+                        (try (page/configured-viewport-size old-page) (catch Exception _ nil)))
           ctx-opts    (cond-> (merge (with-undetected-user-agent state (session-context-opts state)
                                        #(.version ^com.microsoft.playwright.Browser browser))
                                 extra-opts)
@@ -4464,30 +4466,17 @@
                            full-page?  (assoc :full-page true)
                            fmt         (assoc :type fmt)
                            (and (= :jpeg fmt) quality) (assoc :quality quality))
-        ;; Skip crop-to-content when a selector is given — locator screenshots
-        ;; capture only the element, so viewport resize is pointless.
-          crop?          (and crop-content? (not sel))
-        ;; When --crop-to-content: resize viewport to content height, take normal
-        ;; screenshot, then restore. Uses try/finally to guarantee viewport restore
-        ;; even if the screenshot throws (timeout, etc.).
-          original-vp    (when crop? (page/viewport-size (pg)))
-          _              (when crop?
-                           (let [content-h (check-anomaly!
-                                             (page/evaluate (pg) "Math.min(document.body.scrollHeight, Math.max(document.body.offsetHeight, document.body.clientHeight))")
-                                             "Failed to evaluate content height")
-                                 vp-w      (:width original-vp)]
-                             (page/set-viewport-size! (pg) (long vp-w) (max 1 (long content-h)))))
-          ss-bytes       (if crop?
-                          ;; try/finally guarantees viewport restore on any exception
-                            (try
-                              (page/screenshot (pg) ss-opts)
-                              (finally
-                                (when original-vp
-                                  (page/set-viewport-size! (pg) (long (:width original-vp)) (long (:height original-vp))))))
-                          ;; Normal path (no crop) — no viewport to restore
-                            (if sel
-                              (locator/locator-screenshot (resolve-selector sel))
-                              (page/screenshot (pg) ss-opts)))]
+          ;; Clip the image, not the page. Setting a size even once would
+          ;; permanently detach a native viewport from its window.
+          ss-bytes       (cond
+                           sel (locator/locator-screenshot (resolve-selector sel))
+                           crop-content?
+                           (let [[w h] (check-anomaly!
+                                         (page/evaluate (pg) "[innerWidth, Math.min(document.body.scrollHeight, Math.max(document.body.offsetHeight, document.body.clientHeight))]")
+                                         "Failed to evaluate content bounds")]
+                             (page/screenshot (pg) (assoc ss-opts :full-page true
+                                                     :clip {:x 0 :y 0 :width w :height (max 1 (long h))})))
+                           :else (page/screenshot (pg) ss-opts))]
       (write-image! (or path-str (temp-image-path "spel-screenshot-" default-ext default-dir))
         (unwrap-anomaly! ss-bytes)))))
 

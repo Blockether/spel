@@ -271,6 +271,13 @@
             (expect (true? (sut/is-closed? page))))))))
 
   (describe "viewport-size"
+    (it "reports live CSS dimensions without enabling viewport emulation"
+      (core/with-context [ctx (core/new-context core/*testing-browser* {:viewport nil})]
+        (core/with-page [pg (core/new-page-from-context ctx)]
+          (let [[w h] (sut/evaluate pg "[innerWidth, innerHeight]")]
+            (expect (= {:width w :height h} (sut/viewport-size pg)))
+            (expect (nil? (.viewportSize ^com.microsoft.playwright.Page pg)))))))
+
     (it "returns viewport dimensions"
       (core/with-testing-page [pg]
         (sut/set-viewport-size! pg 1024 768)

@@ -19,6 +19,7 @@ Load the `spel` skill before any action. Use its decision rules and read one gra
 - Automate -> run the flow and verify the resulting state.
 - Fix or test -> reproduce before and after the fix on the same surface. Run the nearest existing tests.
 - Report a defect -> give steps, expected and actual results, impact and observed evidence.
+- Headed windows follow their real size. Do not set a viewport or device for sign-in or ordinary browsing. Use fixed dimensions only for an explicit layout test.
 - Show a visual result -> include the annotated PNG and its printed legend. Use `screenshot -a --viewport <path>` for viewport claims.
 - Drive native iOS -> follow the iOS lane. Raw Appium is diagnostic evidence. Use `spel/with-webview-context` for DOM measurements, native captures for placement and the first observable matching frame for timing.
 
