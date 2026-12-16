@@ -135,6 +135,7 @@ jobs:
             curl
             ca-certificates
             iproute2
+            libatomic1
             dos2unix
             nodejs
             default-jre
