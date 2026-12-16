@@ -15,7 +15,7 @@
    [java.net HttpURLConnection URL]
    [java.nio.file Files]))
 
-(def ^:const common-cdp-ports
+(def common-cdp-ports
   "Default TCP ports scanned when auto-discovering a running CDP browser.
    Single source of truth — referenced from daemon.clj, sci_env.clj, and
    the discover-cdp default below.

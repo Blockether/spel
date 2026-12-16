@@ -721,22 +721,21 @@
 
 (defn- with-counted-cdp-server
   "Runs f with a local fake CDP endpoint and a count of protocol requests."
-  ([f] (with-counted-cdp-server 0 f))
-  ([port f]
-   (let [requests (atom [])
-         srv (HttpServer/create (InetSocketAddress. "127.0.0.1" (int port)) 0)]
-     (.createContext srv "/"
-       (reify HttpHandler
-         (handle [_ ex]
-           (swap! requests conj (str (.getRequestURI ^HttpExchange ex)))
-           (let [body (.getBytes "{\"Browser\":\"CountedChrome/1.0\"}" "UTF-8")]
-             (.sendResponseHeaders ^HttpExchange ex 200 (count body))
-             (with-open [out (.getResponseBody ^HttpExchange ex)]
-               (.write out body))))))
-     (.start srv)
-     (try
-       (f (.getPort (.getAddress srv)) requests)
-       (finally (.stop srv 0))))))
+  [f]
+  (let [requests (atom [])
+        srv (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)]
+    (.createContext srv "/"
+      (reify HttpHandler
+        (handle [_ ex]
+          (swap! requests conj (str (.getRequestURI ^HttpExchange ex)))
+          (let [body (.getBytes "{\"Browser\":\"CountedChrome/1.0\"}" "UTF-8")]
+            (.sendResponseHeaders ^HttpExchange ex 200 (count body))
+            (with-open [out (.getResponseBody ^HttpExchange ex)]
+              (.write out body))))))
+    (.start srv)
+    (try
+      (f (.getPort (.getAddress srv)) requests)
+      (finally (.stop srv 0)))))
 
 ;; Regression, issue Blockether/vis#227: discovery and preflight sent redundant
 ;; protocol requests, including a WebSocket upgrade before the real attachment.
@@ -762,9 +761,10 @@
           (expect (empty? @requests))))))
 
   (it "reads a common HTTP endpoint only once"
-    (with-counted-cdp-server 9222
+    (with-counted-cdp-server
       (fn [port requests]
-        (with-redefs [sut/list-devtools-active-ports (constantly [])]
+        (with-redefs [sut/list-devtools-active-ports (constantly [])
+                      platform/common-cdp-ports [port]]
           (expect (= (str "http://127.0.0.1:" port) (sut/discover-cdp-endpoint)))
           (expect (= ["/json/version"] @requests))))))
 
