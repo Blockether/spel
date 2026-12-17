@@ -1,0 +1,1 @@
+2026-12-17T15:51:51.220Z WARN  [spel] cmd evaluate ["script"] -> error in 207ms code=cancelled error="command c25 (evaluate) was cancelled"
