@@ -1,0 +1,2 @@
+Merged 3 files from 3 directories into /tmp/merge-test-316230832311784168748/merged/
+  3 test results

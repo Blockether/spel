@@ -1,0 +1,1 @@
+{"id":"90fb44aab973d1ca443887f01a37da31","fullName":"com.blockether.spel.platform-test.env-path-properties-test.strips trailing slashes from TMPDIR but keeps the root","name":"env-path-properties-test > strips trailing slashes from TMPDIR but keeps the root","status":"passed","testResultsByEnv":{"default":"fbeea61a561093d69cb9569b1f87a302"}}
