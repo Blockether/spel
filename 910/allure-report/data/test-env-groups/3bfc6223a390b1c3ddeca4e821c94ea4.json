@@ -1,1 +1,0 @@
-{"id":"3bfc6223a390b1c3ddeca4e821c94ea4","fullName":"com.blockether.spel.security-test.extract-host: URL → hostname string (nil for non-HTTP).WebSocket schemes.extracts host from ws://","name":"extract-host: URL → hostname string (nil for non-HTTP) > WebSocket schemes > extracts host from ws://","status":"passed","testResultsByEnv":{"default":"7ac2d97883b33ff4b470fbf149f195b1"}}
