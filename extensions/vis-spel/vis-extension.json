@@ -284,7 +284,7 @@
           "id": "batch",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -348,7 +348,7 @@
           "id": "cancel",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -373,7 +373,7 @@
           "id": "command",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -404,7 +404,7 @@
           "id": "connect",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -429,7 +429,7 @@
           "id": "evaluate",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -465,16 +465,16 @@
             "presenter": "generic",
             "show_start": true
           },
-          "doc": "Give a reservation to another Vis session. The browser and its page keep running.\n\nThe reservation id is the proof of control: only its holder can hand it over.\n`to` takes a bare session id or a copied vis_session_id#<uuid> marker. The\nreceiving session finds the id with spel.reservations(). Anyone who still knows\nthe id keeps control, so share the id only on purpose.",
+          "doc": "Give a reservation to another Vis session. The browser and its page keep running.\n\nThe reservation id is the proof of control: only its holder can hand it over.\n`session_id` takes a bare session id or a copied vis_session_id#<uuid> marker. The\nreceiving session finds the id with spel.reservations(). Anyone who still knows\nthe id keeps control, so share the id only on purpose.",
           "id": "hand_over",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
             {
-              "name": "to",
+              "name": "session_id",
               "required": true,
               "type": "string"
             }
@@ -490,12 +490,12 @@
             "presenter": "generic",
             "show_start": false
           },
-          "doc": "Inspect one reserved daemon, or Spel itself when no session is given.\n\nWith a reservation id, returns the daemon status and in-flight command IDs,\nwithout starting or restarting the daemon. Without one, returns status ok or\nnot_installed, the managed version and reservations and current browser states by label, never their\nids. The result session is then empty, and the read-only health probe never starts a daemon. A\nstopped or degraded status is returned as data, not disguised as healthy.\nA Spel CLI older than 0.9.61 raises an error with its version.",
+          "doc": "Inspect one reserved daemon, or Spel itself when no reservation_id is given.\n\nWith a reservation id, returns the daemon status and in-flight command IDs,\nwithout starting or restarting the daemon. Without one, returns status ok or\nnot_installed, the managed version and reservations and current browser states by label, never their\nids. The result session is then empty, and the read-only health probe never starts a daemon. A\nstopped or degraded status is returned as data, not disguised as healthy.\nA Spel CLI older than 0.9.61 raises an error with its version.",
           "id": "health",
           "parameters": [
             {
               "default": null,
-              "name": "session",
+              "name": "reservation_id",
               "required": false,
               "type": [
                 "string",
@@ -593,7 +593,7 @@
           "id": "logs",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -619,7 +619,7 @@
           "id": "open",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -683,7 +683,7 @@
           "id": "release",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             }
@@ -738,7 +738,7 @@
                     "published_at": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "integer"
                         },
                         {
                           "type": "null"
@@ -806,7 +806,7 @@
                 "browser": {
                   "type": "string"
                 },
-                "created": {
+                "created_at": {
                   "anyOf": [
                     {
                       "type": "integer"
@@ -832,7 +832,7 @@
                 "label": {
                   "type": "string"
                 },
-                "owner": {
+                "owner_session_id": {
                   "anyOf": [
                     {
                       "type": "string"
@@ -852,7 +852,7 @@
                     }
                   ]
                 },
-                "shared": {
+                "shared_session_ids": {
                   "items": {
                     "type": "string"
                   },
@@ -878,10 +878,10 @@
                 "profile",
                 "status",
                 "stop_reason",
-                "created",
-                "owner",
+                "created_at",
+                "owner_session_id",
                 "is_owned",
-                "shared",
+                "shared_session_ids",
                 "id"
               ],
               "type": "object"
@@ -960,7 +960,7 @@
           "id": "sci",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -991,7 +991,7 @@
           "id": "screenshot",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -1027,16 +1027,16 @@
             "presenter": "generic",
             "show_start": true
           },
-          "doc": "Share a reservation with another Vis session. The owner stays; both use one browser.\n\nThe reservation id is the proof of control: its owner, or a session it is\nshared with, can share it. `to` takes a bare session id or a copied\nvis_session_id#<uuid> marker; that session then finds the id with\nspel.reservations(). Every session drives the same page, and commands run in\nthe order they arrive: agree who acts. Sharing twice changes nothing.\nspel.unshare ends it; spel.release closes the browser for every session.",
+          "doc": "Share a reservation with another Vis session. The owner stays; both use one browser.\n\nThe reservation id is the proof of control: its owner, or a session it is\nshared with, can share it. `session_id` takes a bare session id or a copied\nvis_session_id#<uuid> marker; that session then finds the id with\nspel.reservations(). Every session drives the same page, and commands run in\nthe order they arrive: agree who acts. Sharing twice changes nothing.\nspel.unshare ends it; spel.release closes the browser for every session.",
           "id": "share",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
             {
-              "name": "to",
+              "name": "session_id",
               "required": true,
               "type": "string"
             }
@@ -1056,7 +1056,7 @@
           "id": "snapshot",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
@@ -1146,12 +1146,12 @@
           "id": "unshare",
           "parameters": [
             {
-              "name": "session",
+              "name": "reservation_id",
               "required": true,
               "type": "string"
             },
             {
-              "name": "to",
+              "name": "session_id",
               "required": true,
               "type": "string"
             }
@@ -1202,5 +1202,5 @@
     }
   },
   "tools": [],
-  "version": "0.6.4"
+  "version": "0.7.0"
 }

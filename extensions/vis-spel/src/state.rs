@@ -31,8 +31,8 @@ pub struct Reservation {
     pub profile: Option<PathBuf>,
     pub undetected: bool,
     pub channel: Option<String>,
-    pub owner: Option<String>,
-    pub created: Option<i64>,
+    pub owner_session_id: Option<String>,
+    pub created_at: Option<i64>,
     pub version: Option<String>,
 }
 
@@ -50,8 +50,8 @@ impl Reservation {
             profile: row.get::<_, Option<String>>("profile")?.map(PathBuf::from),
             undetected: row.get("undetected")?,
             channel: row.get("channel")?,
-            owner: row.get("owner")?,
-            created: row.get("created")?,
+            owner_session_id: row.get("owner_session_id")?,
+            created_at: row.get("created_at")?,
             version: row.get("version")?,
         })
     }
@@ -136,12 +136,24 @@ impl State {
             .prepare("PRAGMA table_info(reservations)")?
             .query_map([], |row| row.get::<_, String>(1))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        // Older state named these columns owner and created (Unix seconds).
+        if columns.iter().any(|column| column == "owner") {
+            db.execute_batch("ALTER TABLE reservations RENAME COLUMN owner TO owner_session_id;")?;
+        }
+        if columns.iter().any(|column| column == "created") {
+            db.execute_batch("ALTER TABLE reservations RENAME COLUMN created TO created_at;
+                UPDATE reservations SET created_at = created_at * 1000 WHERE created_at IS NOT NULL;")?;
+        }
+        let columns = db
+            .prepare("PRAGMA table_info(reservations)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         for (name, kind) in [
             ("profile", "TEXT"),
             ("undetected", "INTEGER NOT NULL DEFAULT 0"),
             ("channel", "TEXT"),
-            ("owner", "TEXT"),
-            ("created", "INTEGER"),
+            ("owner_session_id", "TEXT"),
+            ("created_at", "INTEGER"),
             ("version", "TEXT"),
         ] {
             if !columns.iter().any(|column| column == name) {
@@ -150,9 +162,21 @@ impl State {
                 ))?;
             }
         }
+        let legacy_shares = db
+            .prepare("PRAGMA table_info(shares)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .iter()
+            .any(|column| column == "reservation");
+        if legacy_shares {
+            db.execute_batch(
+                "ALTER TABLE shares RENAME COLUMN reservation TO reservation_id;
+                ALTER TABLE shares RENAME COLUMN session TO session_id;",
+            )?;
+        }
         db.execute_batch("CREATE UNIQUE INDEX IF NOT EXISTS reservations_profile ON reservations(profile) WHERE profile IS NOT NULL;
-            CREATE TABLE IF NOT EXISTS shares (reservation TEXT NOT NULL, session TEXT NOT NULL, PRIMARY KEY (reservation, session));
-            DELETE FROM shares WHERE reservation NOT IN (SELECT id FROM reservations);")?;
+            CREATE TABLE IF NOT EXISTS shares (reservation_id TEXT NOT NULL, session_id TEXT NOT NULL, PRIMARY KEY (reservation_id, session_id));
+            DELETE FROM shares WHERE reservation_id NOT IN (SELECT id FROM reservations);")?;
         let value = run(&db)?;
         db.commit()?;
         Ok(value)
@@ -324,11 +348,11 @@ impl State {
             }
         }
         let id = Uuid::new_v4().simple().to_string();
-        let created = SystemTime::now()
+        let created_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
-            .as_secs() as i64;
-        let name = format!("agent-{created}-{}", &id[..12]);
+            .as_millis() as i64;
+        let name = format!("agent-{}-{}", created_at / 1000, &id[..12]);
         let label = label.unwrap_or(&name);
         self.db(|db| {
             let conflict = db.query_row("SELECT * FROM reservations WHERE label=?1 OR profile=?2 ORDER BY label=?1 DESC LIMIT 1", params![label, profile.as_deref().and_then(Path::to_str)], Reservation::row).optional()?;
@@ -336,8 +360,8 @@ impl State {
                 let what = if row.label == label { format!("Label '{label}'") } else { format!("Profile '{}'", profile_name.unwrap_or_default()) };
                 return Err(conflict_error(db, &row, &what, owner)?);
             }
-            db.execute("INSERT INTO reservations (id,name,label,executable,browser,headed,profile,undetected,channel,owner,created,version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                params![id,name,label,installation.executable.to_str(),browser,headed,profile.as_deref().and_then(Path::to_str),undetected,channel,owner,created,installation.version])?;
+            db.execute("INSERT INTO reservations (id,name,label,executable,browser,headed,profile,undetected,channel,owner_session_id,created_at,version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![id,name,label,installation.executable.to_str(),browser,headed,profile.as_deref().and_then(Path::to_str),undetected,channel,owner,created_at,installation.version])?;
             Ok(json!({"id":id,"name":name,"label":label}))
         })
     }
@@ -359,19 +383,19 @@ impl State {
             .is_none_or(|id| id.hyphenated().to_string() != target)
         {
             return Err(Fault::argument(
-                "to must be a Vis session id or a vis_session_id#<uuid> marker",
+                "session_id must be a Vis session id or a vis_session_id#<uuid> marker",
             ));
         }
         self.db(|db| {
             let row = reservation(db, id)?;
             if action == "hand_over" {
                 db.execute(
-                    "UPDATE reservations SET owner=? WHERE id=?",
+                    "UPDATE reservations SET owner_session_id=? WHERE id=?",
                     params![target, id],
                 )?;
             }
             if action == "share" {
-                if row.owner.as_deref() != Some(target) {
+                if row.owner_session_id.as_deref() != Some(target) {
                     db.execute(
                         "INSERT OR IGNORE INTO shares VALUES (?, ?)",
                         params![id, target],
@@ -379,7 +403,7 @@ impl State {
                 }
             } else {
                 db.execute(
-                    "DELETE FROM shares WHERE reservation=? AND session=?",
+                    "DELETE FROM shares WHERE reservation_id=? AND session_id=?",
                     params![id, target],
                 )?;
             }
@@ -409,9 +433,9 @@ impl State {
                 return json!({"label":row.label,"browser":row.browser,"profile":row.profile_name(),"status":status,"stop_reason":reason,
                     "headed":row.headed,"cdp":row.cdp.is_some(),"channel":row.channel,"undetected":row.undetected});
             }
-            let show_id = caller.is_some_and(|id| row.owner.as_deref().is_none_or(|owner| owner == id) || shared.iter().any(|other| other == id));
+            let show_id = caller.is_some_and(|id| row.owner_session_id.as_deref().is_none_or(|owner| owner == id) || shared.iter().any(|other| other == id));
             json!({"label":row.label,"browser":row.browser,"profile":row.profile_name(),"status":status,"stop_reason":reason,
-                "created":row.created,"owner":row.owner,"is_owned":caller.is_some() && caller == row.owner.as_deref(),"shared":shared,"id":show_id.then_some(row.id)})
+                "created_at":row.created_at,"owner_session_id":row.owner_session_id,"is_owned":caller.is_some() && caller == row.owner_session_id.as_deref(),"shared_session_ids":shared,"id":show_id.then_some(row.id)})
         }).collect()))
     }
 }
@@ -440,7 +464,7 @@ fn reservation(db: &Transaction<'_>, id: &str) -> Result<Reservation> {
 
 fn shares(db: &Transaction<'_>, id: &str) -> Result<Vec<String>> {
     Ok(db
-        .prepare("SELECT session FROM shares WHERE reservation=? ORDER BY rowid")?
+        .prepare("SELECT session_id FROM shares WHERE reservation_id=? ORDER BY rowid")?
         .query_map([id], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
@@ -454,7 +478,7 @@ fn conflict_error(
     let label = &row.label;
     let id = &row.id;
     let target = caller.unwrap_or("<your session id>");
-    let message = if caller.is_some() && row.owner.as_deref() == caller {
+    let message = if caller.is_some() && row.owner_session_id.as_deref() == caller {
         format!(
             "{what} is already reserved by this session as '{label}', id {id}. Use that id, or release it before you reserve again."
         )
@@ -462,7 +486,7 @@ fn conflict_error(
         format!(
             "{what} is already reserved as '{label}' and shared with this session, id {id}. Use that id; agree with the other sessions who drives the page."
         )
-    } else if let Some(owner) = &row.owner {
+    } else if let Some(owner) = &row.owner_session_id {
         format!(
             "{what} is already reserved as '{label}' by Vis session {owner}. Ask the holder to call spel.share(id, '{target}') to use it together, spel.hand_over(id, '{target}') to give it to this session, or spel.release(id); spel.reservations() then shows the id here. Do not prepare a second profile for the same sign-in."
         )

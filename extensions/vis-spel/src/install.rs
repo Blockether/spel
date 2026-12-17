@@ -88,11 +88,50 @@ fn release_page(payload: &Value, next: bool, page: u64) -> Result<Value> {
     let releases: Vec<_> = rows.iter().filter_map(|row| {
         let tag = row["tag_name"].as_str()?;
         let text = tag.strip_prefix('v')?;
-        (version(text)? >= MIN_VERSION && stable(row)).then(|| json!({"version":text, "url":format!("{RELEASE}/tag/{tag}"), "published_at":row["published_at"]}))
+        (version(text)? >= MIN_VERSION && stable(row)).then(|| json!({"version":text, "url":format!("{RELEASE}/tag/{tag}"), "published_at":row["published_at"].as_str().and_then(epoch_ms)}))
     }).collect();
     Ok(
         json!({"releases":releases,"page":page,"next_page":if next { page.checked_add(1) } else { None }}),
     )
+}
+
+/// Unix milliseconds of a GitHub UTC time such as `2025-01-02T03:04:05Z`.
+fn epoch_ms(text: &str) -> Option<i64> {
+    let bytes = text.as_bytes();
+    if bytes.len() != 20
+        || &text[4..5] != "-"
+        || &text[7..8] != "-"
+        || &text[10..11] != "T"
+        || &text[13..14] != ":"
+        || &text[16..17] != ":"
+        || &text[19..] != "Z"
+    {
+        return None;
+    }
+    let number = |range: std::ops::Range<usize>| -> Option<i64> {
+        let part = &text[range];
+        part.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| part.parse().ok())?
+    };
+    let (year, month, day) = (number(0..4)?, number(5..7)?, number(8..10)?);
+    let (hour, minute, second) = (number(11..13)?, number(14..16)?, number(17..19)?);
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 60
+    {
+        return None;
+    }
+    // Days from 1970-01-01 in the proleptic Gregorian calendar (Howard Hinnant).
+    let shifted = if month <= 2 { year - 1 } else { year };
+    let era = shifted.div_euclid(400);
+    let year_of_era = shifted - era * 400;
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468;
+    Some(((days * 24 + hour) * 60 + minute) * 60_000 + second * 1000)
 }
 
 fn stable(row: &Value) -> bool {
@@ -184,7 +223,7 @@ mod tests {
             }
             let body = json!([
                 {"tag_name":"vis-spel/v0.4.0"}, {"tag_name":"v0.9.60"}, {"tag_name":"v0.9.63","draft":true},
-                {"tag_name":"v0.9.64","prerelease":true},{"tag_name":"v0.9.62","published_at":"time"}, {"tag_name":TAG}
+                {"tag_name":"v0.9.64","prerelease":true},{"tag_name":"v0.9.62","published_at":"2025-01-02T03:04:05Z"}, {"tag_name":TAG}
             ]).to_string();
             write!(client,"HTTP/1.1 200 OK\r\nContent-Length: {}\r\nLink: <https://example.com/>; rel=\"next\"\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
         });
@@ -204,10 +243,13 @@ mod tests {
         assert_eq!(
             page["releases"],
             json!([
-                {"version":"0.9.62","published_at":"time","url":format!("{RELEASE}/tag/v0.9.62")},
+                {"version":"0.9.62","published_at":1_735_787_045_000_i64,"url":format!("{RELEASE}/tag/v0.9.62")},
                 {"version":"0.9.61","published_at":null,"url":format!("{RELEASE}/tag/{TAG}")}
             ])
         );
+        assert_eq!(epoch_ms("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(epoch_ms("2024-02-29T23:59:59Z"), Some(1_709_251_199_000));
+        assert_eq!(epoch_ms("time"), None);
         assert_eq!(release_page(&json!([]), true, 1).unwrap()["next_page"], 2);
         assert!(release_page(&json!([42]), false, 1).is_err());
         assert!(releases(0, 30).is_err());

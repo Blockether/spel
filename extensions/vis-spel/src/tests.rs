@@ -211,7 +211,7 @@ fn legacy_database_rows_remain_visible_and_pinned() {
         .list(&json!({}), Some(fixture("caller")), false)
         .unwrap()[0];
     assert_eq!(row["id"], id);
-    assert_eq!(row["owner"], Value::Null);
+    assert_eq!(row["owner_session_id"], Value::Null);
     assert_eq!(
         state.reservation(id).unwrap().executable,
         Path::new("/pinned/spel")
@@ -228,6 +228,52 @@ fn legacy_database_rows_remain_visible_and_pinned() {
 }
 
 #[test]
+fn legacy_columns_become_ids_and_epoch_milliseconds() {
+    let root = tempfile::tempdir().unwrap();
+    let state = State(root.path().to_owned(), None);
+    let id = "123456789012345678901234567890ab";
+    let owner = fixture("caller");
+    let target = fixture("target");
+    let connection = rusqlite::Connection::open(root.path().join("sessions.sqlite3")).unwrap();
+    connection.execute_batch("CREATE TABLE reservations (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, label TEXT UNIQUE NOT NULL, executable TEXT NOT NULL, browser TEXT NOT NULL, headed INTEGER NOT NULL, cdp TEXT, started INTEGER NOT NULL DEFAULT 0, profile TEXT, owner TEXT, created INTEGER); CREATE TABLE shares (reservation TEXT NOT NULL, session TEXT NOT NULL, PRIMARY KEY (reservation, session));").unwrap();
+    connection.execute("INSERT INTO reservations VALUES (?,'agent-old','old','/pinned/spel','chromium',0,NULL,0,NULL,?,1700000000)", params![id, owner]).unwrap();
+    connection
+        .execute("INSERT INTO shares VALUES (?,?)", params![id, target])
+        .unwrap();
+    drop(connection);
+    for _ in 0..2 {
+        let row = &state.list(&json!({}), Some(owner), false).unwrap()[0];
+        assert_eq!(row["created_at"], 1_700_000_000_000_i64);
+        assert_eq!(row["owner_session_id"], owner);
+        assert_eq!(row["shared_session_ids"], json!([target]));
+        assert!(
+            row.get("created").is_none()
+                && row.get("owner").is_none()
+                && row.get("shared").is_none()
+        );
+    }
+    let error = invoke(&state, "release", json!({"session":id}), Some(owner)).unwrap_err();
+    assert!(
+        error.message.contains("Unknown argument session"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("reservation_id"),
+        "{}",
+        error.message
+    );
+    let error = invoke(
+        &state,
+        "share",
+        json!({"reservation_id":id,"to":target}),
+        Some(owner),
+    )
+    .unwrap_err();
+    assert!(error.message.contains("session_id"), "{}", error.message);
+}
+
+#[test]
 fn command_policy_protects_global_flags_and_rejects_bad_endpoints() {
     let root = tempfile::tempdir().unwrap();
     let state = State(root.path().join("not-created"), None);
@@ -241,7 +287,7 @@ fn command_policy_protects_global_flags_and_rejects_bad_endpoints() {
         let error = invoke(
             &state,
             "command",
-            json!({"session":"none","arguments":["get",flag]}),
+            json!({"reservation_id":"none","arguments":["get",flag]}),
             None,
         )
         .unwrap_err();
@@ -255,7 +301,7 @@ fn command_policy_protects_global_flags_and_rejects_bad_endpoints() {
         let error = invoke(
             &state,
             "connect",
-            json!({"session":"none","endpoint":endpoint}),
+            json!({"reservation_id":"none","endpoint":endpoint}),
             None,
         )
         .unwrap_err();
@@ -316,7 +362,7 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     invoke(
         &state,
         "share",
-        json!({"session":id,"to":target}),
+        json!({"reservation_id":id,"session_id":target}),
         Some(owner),
     )
     .unwrap();
@@ -324,7 +370,7 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     invoke(
         &state,
         "unshare",
-        json!({"session":id,"to":target}),
+        json!({"reservation_id":id,"session_id":target}),
         Some(owner),
     )
     .unwrap();
@@ -332,7 +378,7 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     invoke(
         &state,
         "hand_over",
-        json!({"session":id,"to":format!("vis_session_id#{target}")}),
+        json!({"reservation_id":id,"session_id":format!("vis_session_id#{target}")}),
         Some(owner),
     )
     .unwrap();
@@ -343,37 +389,45 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
         (
             "connect",
             "open",
-            json!({"session":cdp_id,"endpoint":fixture("endpoint")}),
+            json!({"reservation_id":cdp_id,"endpoint":fixture("endpoint")}),
         ),
-        ("open", "open", json!({"session":id,"url":fixture("url")})),
+        (
+            "open",
+            "open",
+            json!({"reservation_id":id,"url":fixture("url")}),
+        ),
         (
             "snapshot",
             "snapshot",
-            json!({"session":id,"selector":"#main","depth":2}),
+            json!({"reservation_id":id,"selector":"#main","depth":2}),
         ),
         (
             "command",
             "get",
-            json!({"session":id,"arguments":["get","title"]}),
+            json!({"reservation_id":id,"arguments":["get","title"]}),
         ),
         (
             "evaluate",
             "eval-js",
-            json!({"session":id,"javascript":fixture("script"),"args":["a\nb"]}),
+            json!({"reservation_id":id,"javascript":fixture("script"),"args":["a\nb"]}),
         ),
-        ("sci", "eval-sci", json!({"session":id,"code":"(+ 20 22)"})),
+        (
+            "sci",
+            "eval-sci",
+            json!({"reservation_id":id,"code":"(+ 20 22)"}),
+        ),
         (
             "screenshot",
             "screenshot",
-            json!({"session":id,"path":picture,"full_page":false}),
+            json!({"reservation_id":id,"path":picture,"full_page":false}),
         ),
-        ("health", "health", json!({"session":id})),
+        ("health", "health", json!({"reservation_id":id})),
         (
             "cancel",
             "cancel",
-            json!({"session":id,"command_id":"known-1"}),
+            json!({"reservation_id":id,"command_id":"known-1"}),
         ),
-        ("logs", "logs", json!({"session":id})),
+        ("logs", "logs", json!({"reservation_id":id})),
     ] {
         let result = invoke(&state, tool, args, Some(target)).unwrap();
         assert_eq!(result["action"], action);
@@ -419,7 +473,13 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
         json!("--viewport")
     ]));
     fs::write(root.path().join("fail"), "").unwrap();
-    let error = invoke(&state, "release", json!({"session":id}), Some(target)).unwrap_err();
+    let error = invoke(
+        &state,
+        "release",
+        json!({"reservation_id":id}),
+        Some(target),
+    )
+    .unwrap_err();
     assert_eq!(error.code, "fixture-error");
     assert_eq!(error.hint.as_deref(), Some("check fixture"));
     assert_eq!(list(target)["id"], id);
@@ -430,7 +490,7 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     let error = invoke(
         &state,
         "open",
-        json!({"session":id,"url":fixture("url")}),
+        json!({"reservation_id":id,"url":fixture("url")}),
         Some(target),
     )
     .unwrap_err();
@@ -451,7 +511,7 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     let error = invoke(
         &state,
         "open",
-        json!({"session":id,"url":fixture("url")}),
+        json!({"reservation_id":id,"url":fixture("url")}),
         Some(target),
     )
     .unwrap_err();
@@ -473,7 +533,13 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
     fs::remove_file(root.path().join("missing-library")).unwrap();
     for session in [json!(id), cdp_id.clone()] {
         assert_eq!(
-            invoke(&state, "release", json!({"session":session}), Some(target)).unwrap()["action"],
+            invoke(
+                &state,
+                "release",
+                json!({"reservation_id":session}),
+                Some(target)
+            )
+            .unwrap()["action"],
             "close"
         );
     }
@@ -506,11 +572,11 @@ fn issue_210_fake_host_recovers_owned_reservation_and_replays_batch() {
         assert_eq!(spec["name"],"spel.snapshot");
         let reserve = call_host(&mut host,&binary,"reserve",json!({"label":fixture("label")}),caller).await;
         let rows = call_host(&mut host,&binary,"reservations",json!({}),caller).await;
-        assert_eq!(rows[0]["owner"],caller);
+        assert_eq!(rows[0]["owner_session_id"],caller);
         assert_eq!(rows[0]["id"],reserve["id"]);
-        let logs = call_host(&mut host,&binary,"logs",json!({"session":rows[0]["id"]}),caller).await;
+        let logs = call_host(&mut host,&binary,"logs",json!({"reservation_id":rows[0]["id"]}),caller).await;
         assert_eq!(logs["data"], FIXTURE["native_response"]);
-        let batch = call_host(&mut host,&binary,"batch",json!({"session":reserve["id"],"steps":FIXTURE["steps"]}),caller).await;
+        let batch = call_host(&mut host,&binary,"batch",json!({"reservation_id":reserve["id"],"steps":FIXTURE["steps"]}),caller).await;
         assert_eq!(batch["session"],reserve["name"]);
         assert_eq!(batch["warnings"],fixture("warnings"));
         assert_eq!(batch["data"]["output"],json!([{"id":null,"log":"start"},{"id":"title","value":FIXTURE["native_response"]["result"]}]));
@@ -534,10 +600,10 @@ fn native_chromium_dom_roundtrip() {
         invoke(
             &state,
             "open",
-            json!({"session":id,"url":"data:text/html,<title>Rust Spel test</title><label>Name<input id=name></label>"}),
+            json!({"reservation_id":id,"url":"data:text/html,<title>Rust Spel test</title><label>Name<input id=name></label>"}),
             None,
         )?;
-        let snapshot = invoke(&state, "snapshot", json!({"session":id}), None)?;
+        let snapshot = invoke(&state, "snapshot", json!({"reservation_id":id}), None)?;
         assert!(
             snapshot["data"]["snapshot"]
                 .as_str()
@@ -547,18 +613,18 @@ fn native_chromium_dom_roundtrip() {
         invoke(
             &state,
             "command",
-            json!({"session":id,"arguments":["fill","#name","Ada"]}),
+            json!({"reservation_id":id,"arguments":["fill","#name","Ada"]}),
             None,
         )?;
         invoke(
             &state,
             "evaluate",
-            json!({"session":id,"javascript":"document.querySelector('#name').value"}),
+            json!({"reservation_id":id,"javascript":"document.querySelector('#name').value"}),
             None,
         )
     };
     let outcome = std::panic::catch_unwind(exercise);
-    let released = invoke(&state, "release", json!({"session":id}), None);
+    let released = invoke(&state, "release", json!({"reservation_id":id}), None);
     assert_eq!(outcome.unwrap().unwrap()["data"]["result"], "Ada");
     assert!(released.is_ok(), "{released:?}");
 }
@@ -575,7 +641,7 @@ fn batch_masks_secrets_and_pause_stops_without_a_native_call() {
         host.hello().await.unwrap();
         host.bind(declaration).await.unwrap();
         let reserve = call_host(&mut host,&binary,"reserve",json!({}),fixture("caller")).await;
-        let id = host.call("private-batch","spel.batch",json!({"session":reserve["id"],"steps":[["pause","Ready?","--timeout","2"],["fill","#secret","${PASSWORD}"]],"secrets":{"PASSWORD":"Synthetic password"}})).await.unwrap();
+        let id = host.call("private-batch","spel.batch",json!({"reservation_id":reserve["id"],"steps":[["pause","Ready?","--timeout","2"],["fill","#secret","${PASSWORD}"]],"secrets":{"PASSWORD":"Synthetic password"}})).await.unwrap();
         let mut operations = Vec::new();
         loop {
             let event = host.receive_control().await.unwrap();
@@ -615,7 +681,7 @@ fn batch_masks_secrets_and_pause_stops_without_a_native_call() {
             host.answer(&event,value).await.unwrap();
         }
         assert_eq!(operations,["password","reveal","forget","pause"]);
-        let stop = host.call("stop-batch","spel.batch",json!({"session":reserve["id"],"steps":[["pause","Stop now"],["get","title"]]})).await.unwrap();
+        let stop = host.call("stop-batch","spel.batch",json!({"reservation_id":reserve["id"],"steps":[["pause","Stop now"],["get","title"]]})).await.unwrap();
         loop {
             let event = host.receive_control().await.unwrap();
             if event["id"] == stop && event.get("error").is_some() {

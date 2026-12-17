@@ -361,7 +361,7 @@ async fn native_segment(
     })
     .await?;
     let mut result = outcome.map_err(|error| redactor.fault(error))?;
-    let rows = result.data["results"].as_array_mut().ok_or_else(|| Fault::spel("Spel batch returned no step results. Check spel.logs(session) and the page before retrying."))?;
+    let rows = result.data["results"].as_array_mut().ok_or_else(|| Fault::spel("Spel batch returned no step results. Check spel.logs(reservation_id) and the page before retrying."))?;
     // Extract the structural fields before redaction so a secret like "success"
     // cannot change the meaning of the CLI report.
     let rows = rows
@@ -405,7 +405,10 @@ pub async fn call(
     }
     let bail = args["bail"].as_bool().unwrap_or(true);
     let timeout = args["timeout"].as_f64().unwrap_or(300.0);
-    let id = args["session"].as_str().unwrap_or_default().to_owned();
+    let id = args["reservation_id"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
     let lookup = (state.clone(), id.clone());
     let name = blocking(cx, move || Ok(lookup.0.reservation(&lookup.1)?.name)).await?;
     let steps = &steps[start..=end];
@@ -449,7 +452,7 @@ pub async fn call(
                     break;
                 }
             } else {
-                return Err(Fault::spel("Spel batch returned too few step results. Check spel.logs(session) and the page before retrying.").into());
+                return Err(Fault::spel("Spel batch returned too few step results. Check spel.logs(reservation_id) and the page before retrying.").into());
             }
         }
         if rows.len() < end {

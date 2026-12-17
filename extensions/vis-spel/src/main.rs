@@ -214,7 +214,9 @@ fn dispatch(state: State, method: &str, args: &Value, caller: Option<&str>) -> R
         "prepare_profile" => state.prepare_profile(text("name")),
         "reserve" => state.reserve(args, caller),
         "reservations" => state.list(args, caller, false),
-        "share" | "unshare" | "hand_over" => state.transfer(text("session"), text("to"), method),
+        "share" | "unshare" | "hand_over" => {
+            state.transfer(text("reservation_id"), text("session_id"), method)
+        }
         _ => encode(browser::call(&state, method, args)?),
     }
 }
@@ -228,6 +230,25 @@ fn normalize_arguments(row: &Value, arguments: Value) -> Result<Value> {
         .as_object()
         .cloned()
         .ok_or_else(|| Fault::argument("Expected arguments object"))?;
+    let params = row["parameters"].as_array().expect("parameter rows");
+    let accepts = |key: &str| {
+        params.iter().any(|param| {
+            param["name"] == key
+                || param["aliases"]
+                    .as_array()
+                    .is_some_and(|aliases| aliases.iter().any(|alias| alias == key))
+        })
+    };
+    if let Some(name) = arguments.keys().find(|key| !accepts(key)) {
+        let known = params
+            .iter()
+            .filter_map(|param| param["name"].as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(Fault::argument(format!(
+            "Unknown argument {name}. Arguments: {known}"
+        )));
+    }
     let mut result = serde_json::Map::new();
     for param in row["parameters"].as_array().expect("parameter rows") {
         let name = param["name"].as_str().expect("parameter name");
@@ -271,9 +292,6 @@ fn normalize_arguments(row: &Value, arguments: Value) -> Result<Value> {
             )));
         }
         result.insert(name.into(), value);
-    }
-    if let Some(name) = arguments.keys().next() {
-        return Err(Fault::argument(format!("Unknown argument {name}")));
     }
     Ok(Value::Object(result))
 }

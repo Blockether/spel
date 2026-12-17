@@ -142,21 +142,21 @@ pub fn parse_words(value: &Value) -> Result<Vec<String>> {
 }
 
 const DEDICATED: &[(&str, &str)] = &[
-    ("open", "spel.open(session, url)"),
-    ("goto", "spel.open(session, url)"),
-    ("navigate", "spel.open(session, url)"),
-    ("eval", "spel.evaluate(session, code)"),
-    ("eval-js", "spel.evaluate(session, code)"),
-    ("evaluate", "spel.evaluate(session, code)"),
-    ("js", "spel.evaluate(session, code)"),
-    ("eval-sci", "spel.sci(session, code)"),
-    ("sci", "spel.sci(session, code)"),
-    ("close", "spel.release(session)"),
-    ("quit", "spel.release(session)"),
-    ("snapshot", "spel.snapshot(session)"),
-    ("screenshot", "spel.screenshot(session, path)"),
-    ("health", "spel.health(session)"),
-    ("cancel", "spel.cancel(session, command_id)"),
+    ("open", "spel.open(reservation_id, url)"),
+    ("goto", "spel.open(reservation_id, url)"),
+    ("navigate", "spel.open(reservation_id, url)"),
+    ("eval", "spel.evaluate(reservation_id, code)"),
+    ("eval-js", "spel.evaluate(reservation_id, code)"),
+    ("evaluate", "spel.evaluate(reservation_id, code)"),
+    ("js", "spel.evaluate(reservation_id, code)"),
+    ("eval-sci", "spel.sci(reservation_id, code)"),
+    ("sci", "spel.sci(reservation_id, code)"),
+    ("close", "spel.release(reservation_id)"),
+    ("quit", "spel.release(reservation_id)"),
+    ("snapshot", "spel.snapshot(reservation_id)"),
+    ("screenshot", "spel.screenshot(reservation_id, path)"),
+    ("health", "spel.health(reservation_id)"),
+    ("cancel", "spel.cancel(reservation_id, command_id)"),
 ];
 
 fn command_tools(action: &str) -> Option<&'static str> {
@@ -304,7 +304,7 @@ pub fn run(
     } else {
         serde_json::from_str(&output.text).map_err(|_| {
             let note = if tail.is_empty() { String::new() } else { format!(" Stderr: {tail}") };
-            Fault::spel(format!("{action} returned non-JSON output (exit {}). Check spel.logs(session) before retrying.{note}",output.code))
+            Fault::spel(format!("{action} returned non-JSON output (exit {}). Check spel.logs(reservation_id) before retrying.{note}",output.code))
         })?
     };
     let report = data.as_object().is_some_and(|obj| {
@@ -354,7 +354,7 @@ pub fn run(
         };
         let mut parts = vec![
             failure,
-            hint.unwrap_or("Check spel.logs(session) before retrying")
+            hint.unwrap_or("Check spel.logs(reservation_id) before retrying")
                 .to_owned(),
         ];
         if !tail.is_empty() {
@@ -384,7 +384,7 @@ pub fn run(
 }
 
 pub fn call(state: &State, method: &str, args: &Value) -> Result<BrowserResult> {
-    let session = args["session"].as_str().unwrap_or_default();
+    let session = args["reservation_id"].as_str().unwrap_or_default();
     let timeout = args["timeout"].as_f64().unwrap_or(60.0);
     let plain = |args| run(state, session, args, None, 60.0, false);
     let diagnostic = |args| run(state, session, args, None, 60.0, true);
@@ -423,7 +423,7 @@ pub fn call(state: &State, method: &str, args: &Value) -> Result<BrowserResult> 
             false,
         ),
         "screenshot" => plain(screenshot(state, session, args)?),
-        "health" if args["session"].is_null() => readiness(state),
+        "health" if args["reservation_id"].is_null() => readiness(state),
         "health" => diagnostic(words(&["health"])),
         "cancel" => {
             static ID: LazyLock<Regex> =
@@ -447,7 +447,7 @@ pub fn call(state: &State, method: &str, args: &Value) -> Result<BrowserResult> 
             let result = diagnostic(words(&["close"]))?;
             state.db(|db| {
                 db.execute("DELETE FROM reservations WHERE id=?", [session])?;
-                db.execute("DELETE FROM shares WHERE reservation=?", [session])?;
+                db.execute("DELETE FROM shares WHERE reservation_id=?", [session])?;
                 Ok(())
             })?;
             Ok(result)
