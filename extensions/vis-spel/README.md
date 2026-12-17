@@ -45,7 +45,8 @@ cargo run --locked -j2 -- manifest --check
 The worker stays jailed. Vis runs the reviewed `spel` executable in its own
 jail, with a private home and temporary directory, network access, windows
 and background processes, so Spel can start its daemon and browsers. It can
-read the session root. Spel 0.9.61 is the first release that keeps its files
+read the session root and write `${state}/spel/profiles`, where the named
+profiles live. Spel 0.9.61 is the first release that keeps its files
 under `HOME` and `TMPDIR`; vis-spel refuses older CLIs. A worker archive does
 not add CLI platform support: Spel has no macOS x64 CLI release. On Windows
 the worker is `bin/vis-spel.exe` in a ZIP archive, for x64 and arm64. Spel

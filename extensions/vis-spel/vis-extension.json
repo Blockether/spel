@@ -1185,6 +1185,11 @@
             "mode": "read",
             "path": "${root}",
             "reason": "Open local pages and upload files from the session root."
+          },
+          {
+            "mode": "read_write",
+            "path": "${state}/spel/profiles",
+            "reason": "Keep the named browser profiles that spel.prepare_profile creates."
           }
         ],
         "home": "private",
@@ -1197,5 +1202,5 @@
     }
   },
   "tools": [],
-  "version": "0.6.3"
+  "version": "0.6.4"
 }

@@ -1010,7 +1010,7 @@ dependencies = [
 
 [[package]]
 name = "vis-spel"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "regex",
  "rusqlite",

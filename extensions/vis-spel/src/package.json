@@ -1,7 +1,7 @@
 {
   "contract_version": 2,
   "name": "vis-spel",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Verified Spel installation and reserved browser automation sessions.",
   "category": "tools",
   "alias": "spel",
@@ -284,6 +284,11 @@
             "path": "${root}",
             "mode": "read",
             "reason": "Open local pages and upload files from the session root."
+          },
+          {
+            "path": "${state}/spel/profiles",
+            "mode": "read_write",
+            "reason": "Keep the named browser profiles that spel.prepare_profile creates."
           }
         ],
         "network": [
