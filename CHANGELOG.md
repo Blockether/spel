@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.9.63] - 2026-12-17
+
+### Changed
+- docs(spel): align reservation diagnostics and bump vis-spel to 0.6.3
+- fix(vis-spel): read the caller from the Vis session context
+- chore(vis-spel): bump to 0.6.2
+
+
 ## [v0.9.62] - 2026-12-17
 
 ### Changed
@@ -2195,7 +2203,7 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 - Allure test reporting integration
 - OpenCode agent scaffolding via init-agents
 
-[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.62...HEAD
+[Unreleased]: https://github.com/Blockether/spel/compare/v0.9.63...HEAD
 [v0.5.0]: https://github.com/Blockether/spel/compare/v0.4.2...v0.5.0
 [v0.4.2]: https://github.com/Blockether/spel/compare/v0.4.1...v0.4.2
 [v0.4.1]: https://github.com/Blockether/spel/compare/v0.4.0...v0.4.1
@@ -2312,3 +2320,4 @@ The v0.9.35 publication was cancelled; its CDP fixes are included in this releas
 [v0.9.60]: https://github.com/Blockether/spel/releases/tag/v0.9.60
 [v0.9.61]: https://github.com/Blockether/spel/releases/tag/v0.9.61
 [v0.9.62]: https://github.com/Blockether/spel/releases/tag/v0.9.62
+[v0.9.63]: https://github.com/Blockether/spel/releases/tag/v0.9.63
