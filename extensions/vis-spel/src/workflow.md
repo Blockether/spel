@@ -5,6 +5,9 @@
 Discover tools first with `apropos(r"^spel\.")` in Vis. Use `spel.help("workflow")`
 and the existing reservation; no shell. If expected bindings are missing, report it and stop.
 Never switch transport or start another browser. Standalone CLI: use one named session.
+In Vis, recover your ID with `spel.reservations()`; never pass a label as the ID.
+For diagnostics, call `spel.health(sid)` and `spel.logs(sid)` before any tab action.
+If the ID is hidden, ask the owner to share it. Do not start a replacement.
 On resume or after human sign-in, list tabs. Select the remembered stable ID, not a position.
 If unavailable, use a unique match; ask if ambiguous. Open only a missing target you need.
 Take a fresh snapshot and verify state. Never navigate to check login.
@@ -35,7 +38,9 @@ For a new task, call `spel.reserve(...)` once for the whole task. Keep the reser
 across calls. Never use the native default session or use a reservation that
 belongs to another task without permission. Release your own reservation
 explicitly. A reload does not close it. Use `spel.reservations()` to find its ID
-after a reload. Take ownership of a reservation only if the list shows no owner.
+after a reload. Only claim an ownerless reservation if you know it belongs to your task.
+Older extensions could lose the owner even for reservations made in Vis.
+`idle_timeout` records why the daemon stopped, not why a command failed.
 
 For a sign-in that you can use again, call
 `spel.prepare_profile(name)`, then `spel.reserve(label, headed=True, profile=name)`.

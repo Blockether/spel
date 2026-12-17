@@ -13,6 +13,9 @@ compatibility: opencode
 Discover tools first with `apropos(r"^spel\.")` in Vis. Use `spel.help("workflow")`
 and the existing reservation; no shell. If expected bindings are missing, report it and stop.
 Never switch transport or start another browser. Standalone CLI: use one named session.
+In Vis, recover your ID with `spel.reservations()`; never pass a label as the ID.
+For diagnostics, call `spel.health(sid)` and `spel.logs(sid)` before any tab action.
+If the ID is hidden, ask the owner to share it. Do not start a replacement.
 On resume or after human sign-in, list tabs. Select the remembered stable ID, not a position.
 If unavailable, use a unique match; ask if ambiguous. Open only a missing target you need.
 Take a fresh snapshot and verify state. Never navigate to check login.

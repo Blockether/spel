@@ -468,7 +468,7 @@ fn conflict_error(
         )
     } else {
         format!(
-            "{what} is already reserved as '{label}' by a caller outside Vis or before vis-spel 0.1.22, so it has no owner session. In a Vis session, spel.reservations(label='{label}') shows its id: take it with spel.hand_over(id, '{target}'), or call spel.release(id) when spel.health(id) shows that nothing uses it. Do not prepare a second profile for the same sign-in."
+            "{what} is already reserved as '{label}' without a recorded owner session. In a Vis session, spel.reservations(label='{label}') shows its id: take it with spel.hand_over(id, '{target}'), or call spel.release(id) when spel.health(id) shows that nothing uses it. Do not prepare a second profile for the same sign-in."
         )
     };
     Ok(Fault::spel(message))

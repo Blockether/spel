@@ -497,7 +497,7 @@
     }
   },
   {
-    "doc": "List reservations without starting a browser. Another session's id stays hidden.\n\nUse it to find your own id again after a reload, and to see which session holds\na label or profile. Filter by an exact label or profile name. To get another\nsession's reservation, ask that session to share it with spel.share, to call\nspel.hand_over or to release it. A session it is shared with sees its id too.\nA reservation made outside Vis or before vis-spel 0.1.22 has\nno owner, and nobody can hand it over: every Vis session sees its id, to take\nit with spel.hand_over or to release it.",
+    "doc": "List reservations without starting a browser. Another session's id stays hidden.\n\nUse it to find your own id again after a reload, and to see which session holds\na label or profile. Filter by an exact label or profile name. To get another\nsession's reservation, ask that session to share it with spel.share, to call\nspel.hand_over or to release it. A session it is shared with sees its id too.\nOlder extensions may not have recorded the owner. Every Vis session sees\nan ownerless reservation’s id. Claim it with spel.hand_over only if it belongs\nto your task.",
     "id": "reservations",
     "parameters": [
       {

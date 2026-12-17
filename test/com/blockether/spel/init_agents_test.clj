@@ -546,6 +546,7 @@
           decision (first (str/split prompt #"\n\n"))]
       (expect (str/starts-with? decision "Discover tools first"))
       (doseq [rule ["spel.help(\"workflow\")" "no shell" "report it and stop"
+                    "spel.reservations()" "spel.health(sid)" "spel.logs(sid)"
                     "one named session" "stable ID" "unique match" "ask if ambiguous"
                     "fresh snapshot" "Never navigate to check login"]]
         (expect (str/includes? decision rule)))
