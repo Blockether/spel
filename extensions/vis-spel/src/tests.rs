@@ -109,7 +109,7 @@ async fn call_host(
     args: Value,
     caller: &str,
 ) -> Value {
-    let id = host.request(json!({"op":"call","call":"test-call","kind":"tool","target":format!("spel.{method}"),"arguments":args,"context":{"session_id":caller}})).await.unwrap();
+    let id = host.request(json!({"op":"call","call":"test-call","kind":"tool","target":format!("spel.{method}"),"arguments":args,"context":{"session":{"id":caller}}})).await.unwrap();
     loop {
         let event = host.receive_control().await.unwrap();
         if event["id"] == id && event.get("value").is_some() {
@@ -484,7 +484,7 @@ fn legacy_fixture_cli_shapes_and_reservation_visibility() {
 }
 
 #[test]
-fn fake_host_calls_group_and_replays_fixture_batch() {
+fn issue_210_fake_host_recovers_owned_reservation_and_replays_batch() {
     let root = tempfile::tempdir().unwrap();
     let binary = fake_binary(root.path());
     let ext = extension(None);
@@ -508,6 +508,8 @@ fn fake_host_calls_group_and_replays_fixture_batch() {
         let rows = call_host(&mut host,&binary,"reservations",json!({}),caller).await;
         assert_eq!(rows[0]["owner"],caller);
         assert_eq!(rows[0]["id"],reserve["id"]);
+        let logs = call_host(&mut host,&binary,"logs",json!({"session":rows[0]["id"]}),caller).await;
+        assert_eq!(logs["data"], FIXTURE["native_response"]);
         let batch = call_host(&mut host,&binary,"batch",json!({"session":reserve["id"],"steps":FIXTURE["steps"]}),caller).await;
         assert_eq!(batch["session"],reserve["name"]);
         assert_eq!(batch["warnings"],fixture("warnings"));

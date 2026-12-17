@@ -182,7 +182,8 @@ impl Tool for SpelTool {
             } else {
                 let caller = context
                     .context()
-                    .get("session_id")
+                    .get("session")
+                    .and_then(|session| session.get("id"))
                     .and_then(Value::as_str)
                     .map(str::to_owned);
                 let state = self.state(context).await?;
