@@ -560,7 +560,6 @@ fn issue_210_fake_host_recovers_owned_reservation_and_replays_batch() {
         let bound = host.bind(declaration).await.unwrap();
         assert_eq!(bound["bound"].as_array().unwrap().len(),23);
         assert!(bound["bound"].as_array().unwrap().contains(&json!("spel.batch")));
-        assert_eq!(bound["prompt"],include_str!("prompt.txt"));
         let caller = fixture("caller");
         let installed = call_host(&mut host,&binary,"installed",json!({}),caller).await;
         assert_eq!(installed["browsers_installed"], true);

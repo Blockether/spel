@@ -977,21 +977,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
+name = "vis-contract"
+version = "1.9.0"
+source = "git+https://github.com/Blockether/vis?rev=9e77ac87f8bd27d2169e738cde209a02e967cfb5#9e77ac87f8bd27d2169e738cde209a02e967cfb5"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "vis-extension"
-version = "1.3.0"
-source = "git+https://github.com/Blockether/vis?rev=e3905f6d337e07e4a5b4171ee3a16a4ecec22be4#e3905f6d337e07e4a5b4171ee3a16a4ecec22be4"
+version = "1.9.0"
+source = "git+https://github.com/Blockether/vis?rev=9e77ac87f8bd27d2169e738cde209a02e967cfb5#9e77ac87f8bd27d2169e738cde209a02e967cfb5"
 dependencies = [
  "schemars",
  "serde",
  "serde_json",
  "tokio",
+ "vis-contract",
  "vis-extension-macros",
 ]
 
 [[package]]
 name = "vis-extension-macros"
-version = "1.3.0"
-source = "git+https://github.com/Blockether/vis?rev=e3905f6d337e07e4a5b4171ee3a16a4ecec22be4#e3905f6d337e07e4a5b4171ee3a16a4ecec22be4"
+version = "1.9.0"
+source = "git+https://github.com/Blockether/vis?rev=9e77ac87f8bd27d2169e738cde209a02e967cfb5#9e77ac87f8bd27d2169e738cde209a02e967cfb5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1000,8 +1009,8 @@ dependencies = [
 
 [[package]]
 name = "vis-extension-test"
-version = "1.3.0"
-source = "git+https://github.com/Blockether/vis?rev=e3905f6d337e07e4a5b4171ee3a16a4ecec22be4#e3905f6d337e07e4a5b4171ee3a16a4ecec22be4"
+version = "1.9.0"
+source = "git+https://github.com/Blockether/vis?rev=9e77ac87f8bd27d2169e738cde209a02e967cfb5#9e77ac87f8bd27d2169e738cde209a02e967cfb5"
 dependencies = [
  "serde_json",
  "tokio",
