@@ -10,19 +10,14 @@ compatibility: opencode
 
 ## Decide
 
-Discover tools first with `apropos(r"^spel\.")` in Vis. Use `spel.help("workflow")`
-and the existing reservation; no shell. If expected bindings are missing, report it and stop.
-Never switch transport or start another browser. Standalone CLI: use one named session.
-In Vis, recover your ID with `spel.reservations()`; never pass a label as the ID.
-For diagnostics, call `spel.health(sid)` and `spel.logs(sid)` before any tab action.
-If the ID is hidden, ask the owner to share it. Do not start a replacement.
+Use the `spel` CLI with one named session. Never switch transport or start another browser.
 On resume or after human sign-in, list tabs. Select the remembered stable ID, not a position.
 If unavailable, use a unique match; ask if ambiguous. Open only a missing target you need.
 Take a fresh snapshot and verify state. Never navigate to check login.
 
 Headed windows follow their real size. Do not set a viewport or device for sign-in or ordinary browsing. Use fixed dimensions only for an explicit layout test.
 
-## Standalone CLI only
+## Rules
 
 - New task -> set `SESSION="agent-$(date +%s)-$$"` once; retain the value and pass `--session "$SESSION"` every time. Never use the default session. Ask before attaching to a user's browser.
 - Resume or handoff -> `spel --session "$SESSION" tab list`, then `spel --session "$SESSION" tab t3` (replace `t3` with the intended ID), then `spel --session "$SESSION" snapshot -i -c`.
@@ -34,8 +29,6 @@ Headed windows follow their real size. Do not set a viewport or device for sign-
 - Version drift -> trust `spel <command> --help`. Spel checks release markers; update with `spel init-agents --force --no-tests` when authorized. Keep the original `--harness` and `--flavour`.
 
 ## Graph
-
-Standalone CLI only.
 
 Read one reference for the current need. Commands that use `$SESSION` require the name set above. Replace sample URLs and refs with values for the task.
 

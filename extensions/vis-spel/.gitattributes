@@ -1,2 +1,0 @@
-# Windows checkouts keep LF: the manifest check and include_str! compare bytes.
-* text=auto eol=lf

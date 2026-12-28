@@ -534,31 +534,19 @@
                          "demo" harness-target agent-name)
     (slurp out)))
 
-;; Edit the first paragraph of prompt.txt, then run clojure -M scripts/sync-routing.clj.
 ;; Regression, issue #209: the guides disagreed on how to resume.
 (defdescribe browser-routing-test
-  "The rendered skill and Vis give the same advice before any browser action."
-  (it "routes to the extension first and stops on missing bindings"
+  "The rendered skill says how to resume before any browser action."
+  (it "keeps one named session and the remembered tab"
     (let [skill (str/replace (scaffold! (temp-root) "skills/spel/SKILL.md"
                                ".agents/skills/spel/SKILL.md" "agents" nil) "\r\n" "\n")
-          workflow (slurp "extensions/vis-spel/src/workflow.md")
-          prompt (slurp "extensions/vis-spel/src/prompt.txt")
-          decision (first (str/split prompt #"\n\n"))]
-      (expect (str/starts-with? decision "Discover tools first"))
-      (doseq [rule ["spel.help(\"workflow\")" "no shell" "report it and stop"
-                    "spel.reservations()" "spel.health(sid)" "spel.logs(sid)"
-                    "one named session" "stable ID" "unique match" "ask if ambiguous"
-                    "fresh snapshot" "Never navigate to check login"]]
+          decision (second (re-find #"(?s)## Decide\n\n(.+?)\n\n" skill))]
+      (doseq [rule ["one named session" "Never switch transport" "stable ID"
+                    "unique match" "ask if ambiguous" "fresh snapshot"
+                    "Never navigate to check login"]]
         (expect (str/includes? decision rule)))
-      (doseq [guide [skill workflow]]
-        (expect (= decision (second (re-find #"(?s)## Decide\n\n(.+?)\n\n" guide)))))
       (expect (str/includes? skill "spel --session \"$SESSION\" tab list"))
-      (expect (str/includes? skill "spel --session \"$SESSION\" tab t3"))
-      (expect (str/includes? workflow "Do not reserve again."))
-      (expect (str/includes? workflow (str "```python\n"
-                                        "await spel.command(sid, [\"tab\", \"list\"])\n"
-                                        "await spel.command(sid, [\"tab\", \"t3\"])\n"
-                                        "await spel.snapshot(sid)\n```"))))))
+      (expect (str/includes? skill "spel --session \"$SESSION\" tab t3")))))
 
 (defdescribe scaffold-agents-e2e-test
   "End-to-end scaffolding for the tool-agnostic --harness=agents flavour."
